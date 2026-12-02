@@ -1,4 +1,4 @@
-use super::{axml, certs};
+use super::{apksig, axml, certs};
 use crate::model::*;
 use std::io::Read;
 use zip::ZipArchive;
@@ -8,24 +8,6 @@ fn zread<R: Read + std::io::Seek>(z: &mut ZipArchive<R>, name: &str, limit: u64)
     let mut v = Vec::new();
     f.by_ref().take(limit).read_to_end(&mut v).ok()?;
     Some(v)
-}
-
-/// Look for the APK Signing Block (v2/v3/v3.1) just before the central directory.
-fn signing_block_ids(data: &[u8]) -> Vec<u32> {
-    let magic = b"APK Sig Block 42";
-    let Some(m) = data.windows(16).rposition(|w| w == magic) else { return vec![] };
-    let Some(size) = le64(data, m - 8) else { return vec![] };
-    let end = m - 8;
-    let Some(start) = (m + 16).checked_sub(size as usize + 8) else { return vec![] };
-    let mut p = start + 8;
-    let mut ids = vec![];
-    while p + 12 <= end {
-        let Some(len) = le64(data, p) else { break };
-        if let Some(id) = le32(data, p + 8) { ids.push(id); }
-        if len < 4 { break; }
-        p += 8 + len as usize;
-    }
-    ids
 }
 
 pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
@@ -85,22 +67,33 @@ pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     // ---- Signing
     let mut sg = Section::new("Signing");
     let v1: Vec<String> = names.iter().filter(|n| n.starts_with("META-INF/") && [".RSA", ".DSA", ".EC", ".SF"].iter().any(|e| n.ends_with(e))).cloned().collect();
-    let ids = signing_block_ids(data);
+    let ids = apksig::block_ids(data);
     sg.kv("v1 (JAR)", yn(!v1.is_empty()));
     sg.kv("v2", yn(ids.contains(&0x7109871a)));
     sg.kv("v3", yn(ids.contains(&0xf05368c0)));
     sg.kv("v3.1", yn(ids.contains(&0x1b93ad61)));
     sg.kv("Source stamp", yn(ids.contains(&0x2b09189e)));
     sg.kv("Verity padding", yn(ids.contains(&0x42726577)));
+    let sig = apksig::verify(data);
+    for (k, v) in &sig.rows { sg.kv(k, v); }
+    if !sig.rows.is_empty() { sg.kv("Trust", "the signing certificate is not checked against any trust store"); }
+    if !v1.is_empty() { sg.kv("v1 verification", "not verified"); }
     sg.list("Signature files", v1.clone());
     out.push(sg);
+    let mut have_cert = false;
     for n in &v1 {
         if [".RSA", ".DSA", ".EC"].iter().any(|e| n.ends_with(e)) {
             if let Some(buf) = zread(&mut z, n, 1 << 20) {
                 let cs = certs::to_section("Signing certificate", &certs::scan(&buf));
-                if !cs.is_empty() { out.push(cs); }
+                if !cs.is_empty() { out.push(cs); have_cert = true; }
                 break;
             }
+        }
+    }
+    if !have_cert {
+        if let Some(der) = &sig.cert {
+            let cs = certs::to_section("Signing certificate", &certs::scan(der));
+            if !cs.is_empty() { out.push(cs); }
         }
     }
     Ok(out)

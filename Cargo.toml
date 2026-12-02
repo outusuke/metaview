@@ -19,6 +19,7 @@ lzma-rs = "0.3"
 ruzstd = "0.6"
 x509-parser = "0.15"
 memmap2 = "0.9"
+ring = "0.17"
 
 [profile.release]
 lto = true

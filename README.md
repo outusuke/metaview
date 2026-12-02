@@ -9,7 +9,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **AppImage** | ELF info + embedded SquashFS header |
 | **Windows PE** (.exe .dll .sys) | machine, subsystem, compile time, PDB path/GUID, ASLR / DEP / CFG, Authenticode presence + certificates, version info, imports/exports, sections with entropy, packer & .NET hints |
 | **Mach-O** (incl. universal) | per-arch CPU, file type, UUID, code signature, encryption, min OS, PIE flags, linked libs, rpaths, segments, exports |
-| **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, signer certificate |
+| **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, v2/v3 signature and content-digest verification, signer certificate |
 | **AAB** | modules, archive contents, signing |
 | **.deb** | control fields, dependency lists, maintainer scripts, full file list |
 | **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list |

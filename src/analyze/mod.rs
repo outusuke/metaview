@@ -1,4 +1,5 @@
 mod apk;
+mod apksig;
 mod axml;
 mod certs;
 mod elf;
@@ -182,6 +183,16 @@ mod tests {
     fn unknown_file_gets_generic_sections() {
         let r = with_file("text", b"hello\n", |p| analyze(p)).unwrap();
         assert!(r.sections.iter().any(|s| s.title == "Hashes"));
+    }
+
+    #[test]
+    fn apk_report_includes_signature_verification() {
+        let apk = include_bytes!("testdata/ec-p256.apk");
+        let r = with_file("signed.apk", apk, |p| analyze(p)).unwrap();
+        assert_eq!(r.kind, "Android APK");
+        let sg = r.sections.iter().find(|s| s.title == "Signing").unwrap();
+        assert!(sg.rows.iter().any(|(k, v)| k == "v2 verification" && matches!(v, Value::Text(t) if t.starts_with("valid"))));
+        assert!(r.sections.iter().any(|s| s.title == "Signing certificate"));
     }
 
     #[test]
