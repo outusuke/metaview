@@ -1,23 +1,48 @@
 //! Linux/Android package & container formats: deb, rpm, SquashFS (snap), Java class, DEX, scripts, jar/zip.
 use crate::model::*;
 use std::collections::HashMap;
-use std::io::{Cursor, Read};
+use std::io::{self, Cursor, Read, Write};
 
 // ------------------------------------------------------------------ deb
-fn decompress(name: &str, body: &[u8]) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
-    if name.ends_with(".gz") {
-        flate2::read::GzDecoder::new(body).read_to_end(&mut out).map_err(|e| e.to_string())?;
+const MAX_UNPACKED: usize = 512 << 20;
+
+struct Capped {
+    buf: Vec<u8>,
+    limit: usize,
+    hit: bool,
+}
+
+impl Write for Capped {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        if self.buf.len() + b.len() > self.limit {
+            self.hit = true;
+            return Err(io::Error::new(io::ErrorKind::OutOfMemory, "limit"));
+        }
+        self.buf.extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> io::Result<()> { Ok(()) }
+}
+
+fn decompress(name: &str, body: &[u8], limit: usize) -> Result<Vec<u8>, String> {
+    let mut out = Capped { buf: Vec::new(), limit, hit: false };
+    let r = if name.ends_with(".gz") {
+        io::copy(&mut flate2::read::GzDecoder::new(body), &mut out).map(drop).map_err(|e| e.to_string())
     } else if name.ends_with(".xz") {
-        lzma_rs::xz_decompress(&mut &body[..], &mut out).map_err(|e| format!("{e:?}"))?;
+        lzma_rs::xz_decompress(&mut &body[..], &mut out).map_err(|e| format!("{e:?}"))
     } else if name.ends_with(".zst") {
-        ruzstd::StreamingDecoder::new(body).map_err(|e| e.to_string())?.read_to_end(&mut out).map_err(|e| e.to_string())?;
+        let mut d = ruzstd::StreamingDecoder::new(body).map_err(|e| e.to_string())?;
+        io::copy(&mut d, &mut out).map(drop).map_err(|e| e.to_string())
     } else if name.ends_with(".tar") {
-        out = body.to_vec();
+        out.buf = body.to_vec();
+        Ok(())
     } else {
         return Err(format!("unsupported compression for {name}"));
+    };
+    if out.hit {
+        return Err(format!("unpacked size exceeds {} MiB limit", limit >> 20));
     }
-    Ok(out)
+    r.map(|_| out.buf)
 }
 
 pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
@@ -40,7 +65,7 @@ pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
     let mut out = Vec::new();
     let mut files = Section::new("Package contents");
     if let Some((n, b)) = members.iter().find(|(n, _)| n.starts_with("control.tar")) {
-        let tar = decompress(n, b)?;
+        let tar = decompress(n, b, MAX_UNPACKED)?;
         let mut ar = tar::Archive::new(Cursor::new(tar));
         let mut ctl = String::new();
         let mut ctl_files = Vec::new();
@@ -75,7 +100,7 @@ pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
         files.list("Control files", ctl_files);
     }
     if let Some((n, b)) = members.iter().find(|(n, _)| n.starts_with("data.tar")) {
-        match decompress(n, b) {
+        match decompress(n, b, MAX_UNPACKED) {
             Ok(tar) => {
                 let mut ar = tar::Archive::new(Cursor::new(tar));
                 let (mut total, mut list) = (0u64, Vec::new());
@@ -250,4 +275,76 @@ pub fn zip_generic(d: &[u8]) -> Result<Vec<Section>, String> {
     c.list("Entries", list);
     out.push(c);
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::{write::GzEncoder, Compression};
+
+    fn gzip(data: &[u8]) -> Vec<u8> {
+        let mut e = GzEncoder::new(Vec::new(), Compression::fast());
+        e.write_all(data).unwrap();
+        e.finish().unwrap()
+    }
+
+    fn ar_member(name: &str, body: &[u8]) -> Vec<u8> {
+        let mut m = format!("{name:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n", 0, 0, 0, "100644", body.len()).into_bytes();
+        m.extend_from_slice(body);
+        if body.len() % 2 == 1 { m.push(b'\n'); }
+        m
+    }
+
+    fn tar_with(name: &str, content: &[u8]) -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        let mut h = tar::Header::new_gnu();
+        h.set_size(content.len() as u64);
+        h.set_mode(0o644);
+        h.set_cksum();
+        b.append_data(&mut h, name, content).unwrap();
+        b.into_inner().unwrap()
+    }
+
+    #[test]
+    fn gzip_within_limit() {
+        let out = decompress("data.tar.gz", &gzip(&[7u8; 4096]), 8192).unwrap();
+        assert_eq!(out.len(), 4096);
+    }
+
+    #[test]
+    fn gzip_bomb_is_rejected() {
+        let bomb = gzip(&vec![0u8; 4 << 20]);
+        assert!(bomb.len() < 64 << 10);
+        let err = decompress("data.tar.gz", &bomb, 1 << 20).unwrap_err();
+        assert!(err.contains("limit"), "{err}");
+    }
+
+    #[test]
+    fn unknown_compression_is_an_error() {
+        assert!(decompress("data.tar.bz2", b"x", 1024).is_err());
+    }
+
+    #[test]
+    fn deb_control_fields() {
+        let ctl = tar_with("./control", b"Package: demo\nVersion: 1.2\nDepends: libc6, libfoo\nDescription: test\n");
+        let data = tar_with("./usr/bin/demo", b"x");
+        let mut deb = b"!<arch>\n".to_vec();
+        deb.extend(ar_member("debian-binary", b"2.0\n"));
+        deb.extend(ar_member("control.tar.gz", &gzip(&ctl)));
+        deb.extend(ar_member("data.tar.gz", &gzip(&data)));
+        let secs = super::deb(&deb).unwrap();
+        let control = secs.iter().find(|s| s.title == "Control").expect("Control section");
+        let pkg = control.rows.iter().find(|(k, _)| k == "Package").map(|(_, v)| v.clone());
+        assert!(matches!(pkg, Some(Value::Text(t)) if t == "demo"));
+        assert!(secs.iter().any(|s| s.title == "Package contents"));
+    }
+
+    #[test]
+    fn deb_truncated_header_is_an_error_not_a_panic() {
+        let mut deb = b"!<arch>\n".to_vec();
+        deb.extend(ar_member("debian-binary", b"2.0\n"));
+        deb.extend_from_slice(b"control.tar.gz  not-a-number-here");
+        deb.resize(deb.len() + 40, b' ');
+        assert!(super::deb(&deb).is_err());
+    }
 }

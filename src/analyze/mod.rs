@@ -97,22 +97,15 @@ fn hashes(path: &Path) -> Section {
 }
 
 pub fn analyze(path: &Path) -> Result<Report, String> {
-    const MAX: u64 = 1 << 30;
-    let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    let mut notes = Section::new("Notes");
-    let data = if len <= MAX { std::fs::read(path).map_err(|e| e.to_string())? } else {
-        notes.kv("Skipped", "file larger than 1 GiB: only basic metadata and hashes were computed");
-        let mut v = vec![0u8; 4096];
-        let n = std::fs::File::open(path).and_then(|mut f| f.read(&mut v)).map_err(|e| e.to_string())?;
-        v.truncate(n);
-        v
-    };
-    let big = len > MAX;
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let len = file.metadata().map_err(|e| e.to_string())?.len();
+    // mmap of an empty file fails; a file truncated while mapped can SIGBUS.
+    let map = if len == 0 { None } else { Some(unsafe { memmap2::Mmap::map(&file) }.map_err(|e| e.to_string())?) };
+    let data: &[u8] = map.as_deref().unwrap_or(&[]);
     let kind = detect(&data);
     let kl = label(kind, &data);
     let mut sections = generic(path, &data, kl)?;
     sections.push(hashes(path));
-    if big { sections.push(notes); return Ok(Report { kind: kl.into(), sections }); }
 
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<Section>, String> {
         Ok(match kind {
@@ -144,4 +137,75 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
     }
     // APK/AAB/JAR are zips: also describe the container when it is a plain zip-derived type
     Ok(Report { kind: kl.into(), sections })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn aborted(r: &Report) -> bool {
+        r.sections.iter().flat_map(|s| &s.rows).any(|(_, v)| matches!(v, Value::Text(t) if t.contains("parser aborted")))
+    }
+
+    fn with_file<T>(name: &str, bytes: &[u8], f: impl FnOnce(&Path) -> T) -> T {
+        let p = std::env::temp_dir().join(format!("metaview-test-{}-{name}", std::process::id()));
+        std::fs::File::create(&p).unwrap().write_all(bytes).unwrap();
+        let r = f(&p);
+        let _ = std::fs::remove_file(&p);
+        r
+    }
+
+    #[test]
+    fn detects_by_magic() {
+        assert!(detect(b"\x7fELF....") == Kind::Elf);
+        assert!(detect(b"MZ\x90\x00") == Kind::Pe);
+        assert!(detect(b"hsqs....") == Kind::SquashFs);
+        assert!(detect(b"#!/bin/sh\n") == Kind::Script);
+        assert!(detect(b"dex\n035\0") == Kind::Dex);
+        assert!(detect(b"plain text") == Kind::Unknown);
+    }
+
+    #[test]
+    fn cafebabe_splits_java_and_fat_macho() {
+        assert!(detect(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 52]) == Kind::JavaClass);
+        assert!(detect(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 2]) == Kind::MachO);
+    }
+
+    #[test]
+    fn empty_file() {
+        let r = with_file("empty", b"", |p| analyze(p)).unwrap();
+        assert_eq!(r.kind, "Other / unknown");
+    }
+
+    #[test]
+    fn unknown_file_gets_generic_sections() {
+        let r = with_file("text", b"hello\n", |p| analyze(p)).unwrap();
+        assert!(r.sections.iter().any(|s| s.title == "Hashes"));
+    }
+
+    #[test]
+    fn missing_file_is_an_error() {
+        assert!(analyze(Path::new("/nonexistent/metaview-test")).is_err());
+    }
+
+    #[test]
+    fn truncated_elf_never_aborts_the_parser() {
+        let exe = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        for cut in [4, 16, 52, 64, 120, 1000, exe.len() / 3, exe.len() - 1] {
+            let r = with_file("elf", &exe[..cut], |p| analyze(p)).unwrap();
+            assert!(!aborted(&r), "parser aborted at cut {cut}");
+        }
+    }
+
+    #[test]
+    fn garbage_after_each_magic_never_aborts_the_parser() {
+        let magics: [&[u8]; 8] = [b"\x7fELF", b"MZ", b"PK\x03\x04", b"!<arch>\ndebian-binary", &[0xed, 0xab, 0xee, 0xdb], b"hsqs", &[0xca, 0xfe, 0xba, 0xbe], b"dex\n"];
+        for (i, m) in magics.iter().enumerate() {
+            let mut b = m.to_vec();
+            b.extend((0..4096u32).map(|x| (x.wrapping_mul(2654435761) >> 24) as u8));
+            let r = with_file(&format!("g{i}"), &b, |p| analyze(p)).unwrap();
+            assert!(!aborted(&r), "parser aborted for magic #{i}");
+        }
+    }
 }
