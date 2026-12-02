@@ -17,7 +17,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **JAR / ZIP** | manifest (Main-Class, JDK…), compression ratio, entries |
 | **Java .class / Android .dex / scripts** | Java target version, DEX counts & method-limit use, shebang |
 
-`metaview --dump FILE` prints the report as text without opening a window. The header's copy button copies the report to the clipboard.
+`metaview --dump FILE...` prints reports as text without opening a window; add `--json` for one JSON object per line. The header's copy button copies the report to the clipboard.
 
 ## Install
 

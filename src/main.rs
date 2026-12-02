@@ -153,19 +153,29 @@ impl Ui {
     }
 }
 
-const USAGE: &str = "usage: metaview [FILE]\n       metaview --dump FILE...\n       metaview --install | --uninstall\n       metaview --version\n";
+const USAGE: &str = "usage: metaview [FILE]\n       metaview --dump [--json] FILE...\n       metaview --install | --uninstall\n       metaview --version\n";
 
-fn dump(paths: &[String]) -> glib::ExitCode {
+fn dump(args: &[String]) -> glib::ExitCode {
+    let json = args.iter().any(|a| a == "--json");
+    let paths: Vec<&String> = args.iter().filter(|a| *a != "--json").collect();
+    if paths.is_empty() {
+        eprint!("{USAGE}");
+        return glib::ExitCode::from(2);
+    }
     let mut out = std::io::stdout().lock();
     let mut failed = false;
     for (i, p) in paths.iter().enumerate() {
-        let text = match analyze::analyze(Path::new(p)) {
-            Ok(r) => r.to_text(),
-            Err(e) => { eprintln!("{p}: {e}"); failed = true; continue; }
+        let res = analyze::analyze(Path::new(p));
+        failed |= res.is_err();
+        let text = match (&res, json) {
+            (Ok(r), true) => format!("{}\n", r.to_json(p)),
+            (Err(e), true) => format!("{}\n", model::json_error(p, e)),
+            (Ok(r), false) if paths.len() > 1 => format!("{}==> {p} <==\n{}", if i > 0 { "\n" } else { "" }, r.to_text()),
+            (Ok(r), false) => r.to_text(),
+            (Err(e), false) => { eprintln!("{p}: {e}"); continue; }
         };
-        let head = if paths.len() > 1 { format!("{}==> {p} <==\n", if i > 0 { "\n" } else { "" }) } else { String::new() };
         // A closed pipe (`| head`) is not an error worth reporting.
-        if out.write_all(head.as_bytes()).and_then(|_| out.write_all(text.as_bytes())).is_err() { break; }
+        if out.write_all(text.as_bytes()).is_err() { break; }
     }
     if failed { glib::ExitCode::FAILURE } else { glib::ExitCode::SUCCESS }
 }
@@ -175,8 +185,7 @@ fn main() -> glib::ExitCode {
     match args.get(1).map(String::as_str) {
         Some("--version") => { println!("metaview {}", env!("CARGO_PKG_VERSION")); return glib::ExitCode::SUCCESS; }
         Some("--help" | "-h") => { print!("{USAGE}"); return glib::ExitCode::SUCCESS; }
-        Some("--dump") if args.len() > 2 => return dump(&args[2..]),
-        Some("--dump") => { eprint!("{USAGE}"); return glib::ExitCode::from(2); }
+        Some("--dump") => return dump(&args[2..]),
         _ => {}
     }
     if args.len() == 2 && (args[1] == "--install" || args[1] == "--uninstall") {

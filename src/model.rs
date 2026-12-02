@@ -17,7 +17,44 @@ pub struct Report {
     pub sections: Vec<Section>,
 }
 
+fn json_str(s: &str) -> String {
+    let mut o = String::with_capacity(s.len() + 2);
+    o.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            '\n' => o.push_str("\\n"),
+            '\r' => o.push_str("\\r"),
+            '\t' => o.push_str("\\t"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+pub fn json_error(path: &str, err: &str) -> String {
+    format!("{{\"path\":{},\"error\":{}}}", json_str(path), json_str(err))
+}
+
 impl Report {
+    /// One compact JSON object per report, so several files give newline-delimited JSON.
+    pub fn to_json(&self, path: &str) -> String {
+        let secs: Vec<String> = self.sections.iter().filter(|s| !s.rows.is_empty()).map(|sec| {
+            let rows: Vec<String> = sec.rows.iter().map(|(k, v)| match v {
+                Value::Text(t) => format!("{{\"key\":{},\"value\":{}}}", json_str(k), json_str(t)),
+                Value::List(l) => {
+                    let items: Vec<String> = l.iter().map(|i| json_str(i)).collect();
+                    format!("{{\"key\":{},\"list\":[{}]}}", json_str(k), items.join(","))
+                }
+            }).collect();
+            format!("{{\"title\":{},\"rows\":[{}]}}", json_str(&sec.title), rows.join(","))
+        }).collect();
+        format!("{{\"path\":{},\"kind\":{},\"sections\":[{}]}}", json_str(path), json_str(&self.kind), secs.join(","))
+    }
+
     pub fn to_text(&self) -> String {
         let mut out = format!("# {}\n", self.kind);
         for sec in self.sections.iter().filter(|s| !s.rows.is_empty()) {
@@ -132,5 +169,21 @@ mod tests {
         a.kv("Name", "x").list("Libs", vec!["a".into(), "b".into()]);
         let r = Report { kind: "Demo".into(), sections: vec![a, Section::new("Empty")] };
         assert_eq!(r.to_text(), "# Demo\n\n## General\nName: x\nLibs (2):\n  - a\n  - b\n");
+    }
+
+    #[test]
+    fn json_shape_and_escaping() {
+        let mut a = Section::new("General");
+        a.kv("Name", "q\"\\\n\t\u{1}é").list("Libs", vec!["a".into()]);
+        let r = Report { kind: "Demo".into(), sections: vec![a, Section::new("Empty")] };
+        assert_eq!(
+            r.to_json("/tmp/f"),
+            r#"{"path":"/tmp/f","kind":"Demo","sections":[{"title":"General","rows":[{"key":"Name","value":"q\"\\\n\t\u0001é"},{"key":"Libs (1)","list":["a"]}]}]}"#
+        );
+    }
+
+    #[test]
+    fn json_error_shape() {
+        assert_eq!(json_error("a\"b", "x"), r#"{"path":"a\"b","error":"x"}"#);
     }
 }
