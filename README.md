@@ -9,7 +9,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **AppImage** | ELF info + embedded SquashFS header |
 | **Windows PE** (.exe .dll .sys) | machine, subsystem, compile time, PDB path/GUID, ASLR / DEP / CFG, Authenticode presence + certificates, version info, imports/exports, sections with entropy, packer & .NET hints |
 | **Mach-O** (incl. universal) | per-arch CPU, file type, UUID, code signature, encryption, min OS, PIE flags, linked libs, rpaths, segments, exports |
-| **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, v2/v3 signature and content-digest verification, signer certificate, native library ELF details incl. 16 KiB page-size readiness |
+| **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, v2/v3 signature and content-digest verification (RSA, ECDSA P-256/P-384), signer certificate, native library ELF details incl. 16 KiB page-size readiness |
 | **IPA** | bundle ID, versions, minimum iOS, device families, privacy permissions, URL schemes, ATS, frameworks and extensions, provisioning profile (type, expiry, entitlements, certificates), main executable Mach-O |
 | **XAPK / APKS** | split APK list, manifest fields, full analysis of the base APK |
 | **MSIX / APPX** | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |

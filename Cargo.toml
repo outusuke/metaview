@@ -20,6 +20,7 @@ ruzstd = "0.6"
 x509-parser = "0.15"
 memmap2 = "0.9"
 ring = "0.17"
+p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 roxmltree = "0.20"
 serde_json = "1"
 
