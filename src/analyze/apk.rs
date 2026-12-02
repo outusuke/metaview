@@ -10,6 +10,41 @@ fn zread<R: Read + std::io::Seek>(z: &mut ZipArchive<R>, name: &str, limit: u64)
     Some(v)
 }
 
+fn native_libs<R: Read + std::io::Seek>(z: &mut ZipArchive<R>, names: &[String]) -> Option<Section> {
+    use goblin::{container::{Container, Ctx, Endian}, elf::{header, program_header::{ProgramHeader, PT_LOAD}}};
+    let libs: Vec<&String> = names.iter().filter(|n| n.ends_with(".so")).collect();
+    if libs.is_empty() { return None; }
+    let (mut lines, mut analyzed, mut small_align, mut misaligned64, mut big) = (Vec::new(), 0, Vec::new(), Vec::new(), 0);
+    for n in libs.iter().take(400) {
+        let Ok(f) = z.by_name(n) else { continue };
+        let (stored, start) = (f.compression() == zip::CompressionMethod::Stored, f.data_start());
+        let mut head = Vec::new();
+        if f.take(16 << 10).read_to_end(&mut head).is_err() { continue; }
+        let Ok(h) = goblin::elf::Elf::parse_header(&head) else { continue };
+        let ctx = Ctx::new(if h.e_ident[4] == 2 { Container::Big } else { Container::Little }, if h.e_ident[5] == 2 { Endian::Big } else { Endian::Little });
+        let Ok(ph) = ProgramHeader::parse(&head, h.e_phoff as usize, h.e_phnum as usize, ctx) else { continue };
+        let Some(align) = ph.iter().filter(|p| p.p_type == PT_LOAD).map(|p| p.p_align).min() else { continue };
+        analyzed += 1;
+        let is64 = h.e_ident[4] == 2;
+        if is64 {
+            big += 1;
+            if align < 0x4000 { small_align.push(n.to_string()); }
+            if stored && start % 0x4000 != 0 { misaligned64.push(n.to_string()); }
+        }
+        lines.push(format!("{n}  {} {}-bit, LOAD align {} KiB{}", header::machine_to_str(h.e_machine), if is64 { 64 } else { 32 },
+            align / 1024, if stored { if start % 0x4000 == 0 { ", stored, 16 KiB-aligned in zip" } else { ", stored, not 16 KiB-aligned in zip" } } else { "" }));
+    }
+    let mut s = Section::new("Native libraries (ELF)");
+    s.kv("Libraries analyzed", format!("{analyzed} of {}", libs.len()));
+    if big > 0 {
+        s.kv("16 KiB page-size ready", if small_align.is_empty() { "yes".to_string() } else { format!("no, {} of {big} 64-bit libraries use LOAD alignment below 16 KiB", small_align.len()) });
+        s.kv("Stored libraries 16 KiB-aligned in zip", if misaligned64.is_empty() { "yes".to_string() } else { format!("no, {} libraries", misaligned64.len()) });
+    }
+    s.list("Below 16 KiB alignment", small_align);
+    s.list("Libraries", lines);
+    Some(s)
+}
+
 pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     let mut z = ZipArchive::new(std::io::Cursor::new(data)).map_err(|e| e.to_string())?;
     let names: Vec<String> = z.file_names().map(String::from).collect();
@@ -63,6 +98,7 @@ pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     if has("libapp.so") && has("libflutter.so") { fw.push("Dart AOT"); }
     if !fw.is_empty() { ar.kv("Framework hints", fw.join(", ")); }
     out.push(ar);
+    out.extend(native_libs(&mut z, &names));
 
     // ---- Signing
     let mut sg = Section::new("Signing");
@@ -159,4 +195,63 @@ fn manifest_sections(el: &[axml::Element]) -> Vec<Section> {
     if !flags.is_empty() { v.push(flags); }
     v.push(pm);
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use zip::{write::FileOptions, CompressionMethod, ZipWriter};
+
+    fn elf64(machine: u16, align: u64) -> Vec<u8> {
+        let mut e = vec![0x7f, b'E', b'L', b'F', 2, 1, 1, 0];
+        e.resize(16, 0);
+        e.extend_from_slice(&3u16.to_le_bytes());
+        e.extend_from_slice(&machine.to_le_bytes());
+        e.extend_from_slice(&1u32.to_le_bytes());
+        e.extend_from_slice(&[0; 8]);
+        e.extend_from_slice(&64u64.to_le_bytes());
+        e.extend_from_slice(&[0; 8]);
+        e.extend_from_slice(&0u32.to_le_bytes());
+        for v in [64u16, 56, 1, 64, 0, 0] { e.extend_from_slice(&v.to_le_bytes()); }
+        e.extend_from_slice(&1u32.to_le_bytes());
+        e.extend_from_slice(&5u32.to_le_bytes());
+        e.extend_from_slice(&[0; 8 * 5]);
+        e.extend_from_slice(&align.to_le_bytes());
+        e
+    }
+
+    fn apk_with(libs: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        let mut w = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (n, b) in libs {
+            w.start_file(*n, FileOptions::default().compression_method(CompressionMethod::Stored)).unwrap();
+            w.write_all(b).unwrap();
+        }
+        w.finish().unwrap().into_inner()
+    }
+
+    fn row(secs: &[Section], key: &str) -> String {
+        let s = secs.iter().find(|s| s.title == "Native libraries (ELF)").expect("native libraries section");
+        s.rows.iter().find(|(k, _)| k.starts_with(key)).map(|(_, v)| match v { Value::Text(t) => t.clone(), Value::List(l) => l.join("\n") }).unwrap_or_default()
+    }
+
+    #[test]
+    fn flags_libraries_below_16k_alignment() {
+        let secs = parse(&apk_with(&[("lib/arm64-v8a/ok.so", elf64(183, 0x4000)), ("lib/arm64-v8a/old.so", elf64(183, 0x1000))]), false).unwrap();
+        assert!(row(&secs, "16 KiB page-size ready").starts_with("no, 1 of 2"), "{}", row(&secs, "16 KiB page-size ready"));
+        assert!(row(&secs, "Below 16 KiB alignment").contains("old.so"));
+        assert!(row(&secs, "Libraries (").contains("AARCH64 64-bit, LOAD align 4 KiB"));
+    }
+
+    #[test]
+    fn all_aligned_libraries_are_ready() {
+        let secs = parse(&apk_with(&[("lib/x86_64/a.so", elf64(62, 0x10000))]), false).unwrap();
+        assert_eq!(row(&secs, "16 KiB page-size ready"), "yes");
+    }
+
+    #[test]
+    fn garbage_libraries_are_skipped_without_panicking() {
+        let secs = parse(&apk_with(&[("lib/arm64-v8a/bad.so", b"\x7fELF\x02\x01garbage".to_vec())]), false).unwrap();
+        assert_eq!(row(&secs, "Libraries analyzed"), "0 of 1");
+    }
 }

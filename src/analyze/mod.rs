@@ -1,11 +1,13 @@
 mod apk;
 mod apksig;
 mod axml;
+mod bundles;
 mod certs;
 mod elf;
 mod macho;
 mod packages;
 mod pe;
+mod plist;
 
 use crate::model::*;
 use md5::Md5;
@@ -17,13 +19,15 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, Wheel, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
-        Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)", Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
+        Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::Wheel => "Python wheel",
+        Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
         Kind::Deb => "Debian package (.deb)", Kind::Rpm => "RPM package", Kind::SquashFs => "SquashFS image (snap)",
         Kind::JavaClass => "Java class file", Kind::Dex => "Android DEX", Kind::Script => "Script (shebang)", Kind::Unknown => "Other / unknown",
     }
@@ -46,6 +50,11 @@ fn detect(d: &[u8]) -> Kind {
             let has = |n: &str| z.file_names().any(|f| f == n);
             if has("AndroidManifest.xml") { return Kind::Apk; }
             if has("BundleConfig.pb") { return Kind::Aab; }
+            let any = |f: &dyn Fn(&str) -> bool| z.file_names().any(f);
+            if any(&|n| n.starts_with("Payload/") && n.ends_with(".app/Info.plist") && n.matches('/').count() == 2) { return Kind::Ipa; }
+            if has("AppxManifest.xml") { return Kind::Msix; }
+            if has("toc.pb") || (has("manifest.json") && any(&|n| n.ends_with(".apk"))) { return Kind::SplitBundle; }
+            if any(&|n| n.ends_with(".dist-info/WHEEL")) { return Kind::Wheel; }
             if has("META-INF/MANIFEST.MF") { return Kind::Jar; }
         }
         return Kind::Zip;
@@ -121,6 +130,10 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::MachO => macho::parse(&data)?,
             Kind::Apk => apk::parse(&data, false)?,
             Kind::Aab => apk::parse(&data, true)?,
+            Kind::Ipa => bundles::ipa(&data)?,
+            Kind::SplitBundle => bundles::split_bundle(&data)?,
+            Kind::Msix => bundles::msix(&data)?,
+            Kind::Wheel => bundles::wheel(&data)?,
             Kind::Jar | Kind::Zip => packages::zip_generic(&data)?,
             Kind::Deb => packages::deb(&data)?,
             Kind::Rpm => packages::rpm(&data)?,

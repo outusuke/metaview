@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Big</key>
+	<integer>1099511627776</integer>
+	<key>Blob</key>
+	<data>
+	AAH+/w==
+	</data>
+	<key>CFBundleExecutable</key>
+	<string>Demo</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.demo</string>
+	<key>CFBundleName</key>
+	<string>Demo</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.2.3</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>demo</string>
+				<string>demo2</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>45</string>
+	<key>MinimumOSVersion</key>
+	<string>14.0</string>
+	<key>NSAllowsFlag</key>
+	<true/>
+	<key>Neg</key>
+	<integer>-7</integer>
+	<key>Nested</key>
+	<dict>
+		<key>a</key>
+		<dict>
+			<key>b</key>
+			<array>
+				<integer>1</integer>
+				<array>
+					<integer>2</integer>
+					<integer>3</integer>
+				</array>
+			</array>
+		</dict>
+	</dict>
+	<key>Off</key>
+	<false/>
+	<key>Pi</key>
+	<real>3.5</real>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+		<integer>2</integer>
+	</array>
+	<key>Unicode</key>
+	<string>héllo ✓</string>
+	<key>When</key>
+	<date>2024-05-17T12:30:45Z</date>
+</dict>
+</plist>
