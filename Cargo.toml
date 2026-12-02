@@ -1,0 +1,25 @@
+[package]
+name = "metaview"
+version = "0.1.0"
+edition = "2021"
+description = "GTK4/libadwaita file metadata inspector: ELF, PE, Mach-O, APK/AAB, deb, rpm, AppImage, SquashFS and more"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.8", features = ["v4_10"] }
+adw = { package = "libadwaita", version = "0.6", features = ["v1_4"] }
+goblin = "0.8"
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
+sha2 = "0.10"
+sha1 = "0.10"
+md-5 = "0.10"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+lzma-rs = "0.3"
+ruzstd = "0.6"
+x509-parser = "0.15"
+
+[profile.release]
+lto = true
+strip = true
+opt-level = 3

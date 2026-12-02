@@ -1,0 +1,169 @@
+use super::{axml, certs};
+use crate::model::*;
+use std::io::Read;
+use zip::ZipArchive;
+
+fn zread<R: Read + std::io::Seek>(z: &mut ZipArchive<R>, name: &str, limit: u64) -> Option<Vec<u8>> {
+    let mut f = z.by_name(name).ok()?;
+    let mut v = Vec::new();
+    f.by_ref().take(limit).read_to_end(&mut v).ok()?;
+    Some(v)
+}
+
+/// Look for the APK Signing Block (v2/v3/v3.1) just before the central directory.
+fn signing_block_ids(data: &[u8]) -> Vec<u32> {
+    let magic = b"APK Sig Block 42";
+    let Some(m) = data.windows(16).rposition(|w| w == magic) else { return vec![] };
+    let Some(size) = le64(data, m - 8) else { return vec![] };
+    let end = m - 8;
+    let Some(start) = (m + 16).checked_sub(size as usize + 8) else { return vec![] };
+    let mut p = start + 8;
+    let mut ids = vec![];
+    while p + 12 <= end {
+        let Some(len) = le64(data, p) else { break };
+        if let Some(id) = le32(data, p + 8) { ids.push(id); }
+        if len < 4 { break; }
+        p += 8 + len as usize;
+    }
+    ids
+}
+
+pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
+    let mut z = ZipArchive::new(std::io::Cursor::new(data)).map_err(|e| e.to_string())?;
+    let names: Vec<String> = z.file_names().map(String::from).collect();
+    let mut out = Vec::new();
+
+    // ---- Manifest (APK only: AXML; AAB stores protobuf)
+    if !is_aab {
+        if let Some(buf) = zread(&mut z, "AndroidManifest.xml", 32 << 20) {
+            match axml::parse(&buf) {
+                Ok(el) => out.extend(manifest_sections(&el)),
+                Err(e) => { let mut s = Section::new("Manifest"); s.kv("Error", e); out.push(s); }
+            }
+        }
+    } else {
+        let mut s = Section::new("App Bundle");
+        s.kv("Bundle config", yn(names.iter().any(|n| n == "BundleConfig.pb")));
+        let mut modules: Vec<String> = names.iter().filter_map(|n| n.split('/').next())
+            .filter(|m| !["BUNDLE-METADATA", "META-INF", "BundleConfig.pb"].contains(m) && names.iter().any(|x| x.starts_with(&format!("{m}/manifest/")))).map(String::from).collect();
+        modules.sort(); modules.dedup();
+        s.list("Modules", modules);
+        s.kv("Note", "AAB manifests are protobuf; use bundletool for full manifest details");
+        out.push(s);
+    }
+
+    // ---- Archive contents
+    let mut ar = Section::new("Archive");
+    ar.kv("Entries", names.len());
+    let dex: Vec<String> = names.iter().filter(|n| n.ends_with(".dex")).cloned().collect();
+    ar.kv("DEX files", if dex.is_empty() { "none".into() } else { dex.join(", ") });
+    let mut abis: Vec<String> = names.iter().filter_map(|n| {
+        let p: Vec<&str> = n.split('/').collect();
+        p.iter().position(|x| *x == "lib").and_then(|i| p.get(i + 1)).filter(|_| n.ends_with(".so")).map(|s| s.to_string())
+    }).collect();
+    abis.sort(); abis.dedup();
+    ar.kv("Native ABIs", if abis.is_empty() { "none (pure Java/Kotlin)".into() } else { abis.join(", ") });
+    ar.kv("resources.arsc", yn(names.iter().any(|n| n == "resources.arsc")));
+    let libs: Vec<String> = names.iter().filter(|n| n.ends_with(".so")).cloned().collect();
+    ar.list("Native libraries", libs.clone());
+    let assets = names.iter().filter(|n| n.starts_with("assets/")).count();
+    ar.kv("Asset files", assets);
+    let has = |s: &str| names.iter().any(|n| n.contains(s));
+    let mut fw = Vec::new();
+    if has("libflutter.so") { fw.push("Flutter"); }
+    if has("libreactnativejni.so") || has("index.android.bundle") { fw.push("React Native"); }
+    if has("libunity.so") { fw.push("Unity"); }
+    if has("libmonodroid.so") || has("Xamarin.Android") { fw.push("Xamarin / .NET MAUI"); }
+    if has("libgodot") { fw.push("Godot"); }
+    if has("assets/www/") { fw.push("Cordova / Ionic"); }
+    if has(".kotlin_module") || has("kotlin/") { fw.push("Kotlin"); }
+    if has("libil2cpp.so") { fw.push("IL2CPP"); }
+    if has("libapp.so") && has("libflutter.so") { fw.push("Dart AOT"); }
+    if !fw.is_empty() { ar.kv("Framework hints", fw.join(", ")); }
+    out.push(ar);
+
+    // ---- Signing
+    let mut sg = Section::new("Signing");
+    let v1: Vec<String> = names.iter().filter(|n| n.starts_with("META-INF/") && [".RSA", ".DSA", ".EC", ".SF"].iter().any(|e| n.ends_with(e))).cloned().collect();
+    let ids = signing_block_ids(data);
+    sg.kv("v1 (JAR)", yn(!v1.is_empty()));
+    sg.kv("v2", yn(ids.contains(&0x7109871a)));
+    sg.kv("v3", yn(ids.contains(&0xf05368c0)));
+    sg.kv("v3.1", yn(ids.contains(&0x1b93ad61)));
+    sg.kv("Source stamp", yn(ids.contains(&0x2b09189e)));
+    sg.kv("Verity padding", yn(ids.contains(&0x42726577)));
+    sg.list("Signature files", v1.clone());
+    out.push(sg);
+    for n in &v1 {
+        if [".RSA", ".DSA", ".EC"].iter().any(|e| n.ends_with(e)) {
+            if let Some(buf) = zread(&mut z, n, 1 << 20) {
+                let cs = certs::to_section("Signing certificate", &certs::scan(&buf));
+                if !cs.is_empty() { out.push(cs); }
+                break;
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn manifest_sections(el: &[axml::Element]) -> Vec<Section> {
+    let mut m = Section::new("APK manifest");
+    if let Some(r) = el.iter().find(|e| e.name == "manifest") {
+        for (k, label) in [("package", "Package"), ("versionName", "Version name"), ("versionCode", "Version code"),
+            ("compileSdkVersion", "Compile SDK"), ("compileSdkVersionCodename", "Compile SDK codename"),
+            ("installLocation", "Install location"), ("sharedUserId", "Shared user ID")] {
+            if let Some(v) = r.attr(k) { m.kv(label, v); }
+        }
+    }
+    if let Some(u) = el.iter().find(|e| e.name == "uses-sdk") {
+        for (k, label) in [("minSdkVersion", "Min SDK"), ("targetSdkVersion", "Target SDK"), ("maxSdkVersion", "Max SDK")] {
+            if let Some(v) = u.attr(k) { m.kv(label, v); }
+        }
+    }
+    let mut flags = Section::new("Application flags");
+    if let Some(a) = el.iter().find(|e| e.name == "application") {
+        for (k, label) in [("name", "Application class"), ("label", "Label"), ("debuggable", "Debuggable"), ("allowBackup", "Allow backup"),
+            ("usesCleartextTraffic", "Cleartext traffic"), ("largeHeap", "Large heap"), ("hasCode", "Has code"),
+            ("networkSecurityConfig", "Network security config"), ("testOnly", "Test only"), ("extractNativeLibs", "Extract native libs"),
+            ("requestLegacyExternalStorage", "Legacy external storage")] {
+            if let Some(v) = a.attr(k) { flags.kv(label, v); }
+        }
+    }
+    let names_of = |tag: &str| -> Vec<String> {
+        let mut v: Vec<String> = el.iter().filter(|e| e.name == tag).filter_map(|e| e.attr("name").map(String::from)).collect();
+        v.sort(); v.dedup(); v
+    };
+    // launcher activity: element tree order — find activity whose subtree contains action MAIN
+    let mut main = None;
+    let mut current: Option<(String, usize)> = None;
+    for e in el {
+        if matches!(e.name.as_str(), "activity" | "activity-alias") {
+            current = Some((e.attr("name").unwrap_or("").to_string(), e.depth));
+        } else if let Some((_, d)) = &current { if e.depth <= *d { current = None; } }
+        if e.name == "action" && e.attr("name") == Some("android.intent.action.MAIN") {
+            if let Some((n, _)) = &current { main.get_or_insert(n.clone()); }
+        }
+    }
+    if let Some(n) = main { m.kv("Launcher activity", n); }
+    let perms = names_of("uses-permission");
+    let dangerous: Vec<String> = perms.iter().filter(|p| [
+        "READ_SMS", "SEND_SMS", "RECEIVE_SMS", "READ_CONTACTS", "WRITE_CONTACTS", "READ_CALL_LOG", "CALL_PHONE", "RECORD_AUDIO", "CAMERA",
+        "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE",
+        "SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES", "BIND_ACCESSIBILITY_SERVICE", "READ_PHONE_STATE", "QUERY_ALL_PACKAGES", "BIND_DEVICE_ADMIN",
+    ].iter().any(|d| p.ends_with(d))).cloned().collect();
+    let mut pm = Section::new("Permissions & components");
+    pm.list("Permissions", perms);
+    pm.list("Sensitive permissions", dangerous);
+    pm.list("Custom permissions defined", names_of("permission"));
+    pm.list("Features", names_of("uses-feature"));
+    pm.list("Activities", names_of("activity"));
+    pm.list("Services", names_of("service"));
+    pm.list("Receivers", names_of("receiver"));
+    pm.list("Providers", names_of("provider"));
+    pm.list("Intent actions", names_of("action"));
+    pm.list("Queried packages", names_of("package"));
+    let mut v = vec![m];
+    if !flags.is_empty() { v.push(flags); }
+    v.push(pm);
+    v
+}

@@ -1,0 +1,64 @@
+# MetaView
+
+GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
+
+| Format | What you get |
+|---|---|
+| **Any file** | MIME type, size, permissions, owner, timestamps (incl. birth time), entropy, MD5 / SHA-1 / SHA-256 |
+| **Linux ELF** | class, arch, ABI, interpreter, SONAME, RPATH/RUNPATH, build-id, compiler, PIE / NX / RELRO / canary / FORTIFY / stripped, needed libs, imported + exported symbols, segments, sections with entropy, Go / Rust / UPX hints |
+| **AppImage** | ELF info + embedded SquashFS header |
+| **Windows PE** (.exe .dll .sys) | machine, subsystem, compile time, PDB path/GUID, ASLR / DEP / CFG, Authenticode presence + certificates, version info, imports/exports, sections with entropy, packer & .NET hints |
+| **Mach-O** (incl. universal) | per-arch CPU, file type, UUID, code signature, encryption, min OS, PIE flags, linked libs, rpaths, segments, exports |
+| **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, signer certificate |
+| **AAB** | modules, archive contents, signing |
+| **.deb** | control fields, dependency lists, maintainer scripts, full file list |
+| **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list |
+| **SquashFS / snap** | version, compression, inode count, created time |
+| **JAR / ZIP** | manifest (Main-Class, JDK…), compression ratio, entries |
+| **Java .class / Android .dex / scripts** | Java target version, DEX counts & method-limit use, shebang |
+
+`metaview --dump FILE` prints the report as text without opening a window. The header's copy button copies the report to the clipboard.
+
+## Install
+
+Download the tarball for your architecture from the Releases page and run:
+
+    tar xf metaview-*-linux-*.tar.gz
+    ./metaview-*/metaview --install
+
+`--install` is per-user and needs no root. It copies the binary to `~/.local/bin/metaview` and adds:
+
+- an app menu entry and "Open With" association (`$XDG_DATA_HOME/applications`)
+- a right-click script for Nautilus and Nemo ("Scripts > Inspect with MetaView")
+- a right-click service menu for Dolphin
+
+Thunar and other file managers: use "Open With". `metaview --uninstall` removes everything `--install` created.
+
+Release binaries are built on Ubuntu 24.04 and need glibc 2.39 or newer, GTK 4.10+ and libadwaita 1.4+. On older systems, build from source.
+
+## Build
+
+Debian / Ubuntu:
+
+    sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev cargo
+
+Fedora:
+
+    sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel cargo
+
+Arch:
+
+    sudo pacman -S base-devel gtk4 libadwaita rust
+
+Then:
+
+    cargo build --release
+    ./target/release/metaview --install
+
+## Not covered
+
+Flatpak single-file bundles, MSI, and APK resource decoding (app label and icon).
+
+## License
+
+GPL-3.0-or-later
