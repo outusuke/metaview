@@ -17,6 +17,25 @@ pub struct Report {
     pub sections: Vec<Section>,
 }
 
+impl Report {
+    pub fn to_text(&self) -> String {
+        let mut out = format!("# {}\n", self.kind);
+        for sec in self.sections.iter().filter(|s| !s.rows.is_empty()) {
+            out.push_str(&format!("\n## {}\n", sec.title));
+            for (k, v) in &sec.rows {
+                match v {
+                    Value::Text(t) => out.push_str(&format!("{k}: {t}\n")),
+                    Value::List(l) => {
+                        out.push_str(&format!("{k}:\n"));
+                        for i in l { out.push_str(&format!("  - {i}\n")); }
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
 impl Section {
     pub fn new(title: &str) -> Self {
         Section { title: title.into(), rows: Vec::new() }
@@ -102,3 +121,16 @@ pub fn le32(d: &[u8], o: usize) -> Option<u32> { d.get(o..o + 4).map(|b| u32::fr
 pub fn le64(d: &[u8], o: usize) -> Option<u64> { d.get(o..o + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap())) }
 pub fn be16(d: &[u8], o: usize) -> Option<u16> { d.get(o..o + 2).map(|b| u16::from_be_bytes([b[0], b[1]])) }
 pub fn be32(d: &[u8], o: usize) -> Option<u32> { d.get(o..o + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]])) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_text_format() {
+        let mut a = Section::new("General");
+        a.kv("Name", "x").list("Libs", vec!["a".into(), "b".into()]);
+        let r = Report { kind: "Demo".into(), sections: vec![a, Section::new("Empty")] };
+        assert_eq!(r.to_text(), "# Demo\n\n## General\nName: x\nLibs (2):\n  - a\n  - b\n");
+    }
+}

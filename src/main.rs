@@ -5,7 +5,7 @@ mod model;
 use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use model::{Report, Value};
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{cell::{Cell, RefCell}, io::Write, path::{Path, PathBuf}, rc::Rc};
 
 pub const APP_ID: &str = "io.github.example.MetaView";
 
@@ -17,6 +17,7 @@ struct Ui {
     title: adw::WindowTitle,
     copy_btn: gtk::Button,
     report: RefCell<String>,
+    load_id: Cell<u32>,
 }
 
 impl Ui {
@@ -53,7 +54,7 @@ impl Ui {
         let win = adw::ApplicationWindow::builder().application(app).title("MetaView")
             .default_width(780).default_height(760).content(&toasts).build();
 
-        let ui = Rc::new(Ui { win, stack, scroller, toasts, title, copy_btn, report: RefCell::new(String::new()) });
+        let ui = Rc::new(Ui { win, stack, scroller, toasts, title, copy_btn, report: RefCell::new(String::new()), load_id: Cell::new(0) });
 
         let u = ui.clone();
         open_btn.connect_clicked(move |_| u.open_dialog());
@@ -99,11 +100,14 @@ impl Ui {
             self.toasts.add_toast(adw::Toast::new("Not a regular file"));
             return;
         }
+        let id = self.load_id.get().wrapping_add(1);
+        self.load_id.set(id);
         self.stack.set_visible_child_name("loading");
         self.title.set_subtitle(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
         let ui = self.clone();
         glib::spawn_future_local(async move {
             let res = gio::spawn_blocking(move || analyze::analyze(&path)).await;
+            if ui.load_id.get() != id { return; }
             match res {
                 Ok(Ok(r)) => ui.show(r),
                 Ok(Err(e)) => ui.fail(&e),
@@ -119,11 +123,9 @@ impl Ui {
 
     fn show(&self, report: Report) {
         let page = adw::PreferencesPage::new();
-        let mut text = format!("# {}\n", report.kind);
         for sec in &report.sections {
             if sec.rows.is_empty() { continue; }
             let group = adw::PreferencesGroup::builder().title(glib::markup_escape_text(&sec.title)).build();
-            text.push_str(&format!("\n## {}\n", sec.title));
             for (k, v) in &sec.rows {
                 match v {
                     Value::Text(t) => {
@@ -131,15 +133,12 @@ impl Ui {
                             .subtitle_selectable(true).build();
                         row.add_css_class("property");
                         group.add(&row);
-                        text.push_str(&format!("{k}: {t}\n"));
                     }
                     Value::List(items) => {
                         let exp = adw::ExpanderRow::builder().title(glib::markup_escape_text(k)).build();
-                        text.push_str(&format!("{k}:\n"));
                         for it in items {
                             let r = adw::ActionRow::builder().title(glib::markup_escape_text(it)).title_selectable(true).build();
                             exp.add_row(&r);
-                            text.push_str(&format!("  - {it}\n"));
                         }
                         group.add(&exp);
                     }
@@ -147,37 +146,38 @@ impl Ui {
             }
             page.add(&group);
         }
-        *self.report.borrow_mut() = text;
+        *self.report.borrow_mut() = report.to_text();
         self.copy_btn.set_sensitive(true);
         self.scroller.set_child(Some(&page));
         self.stack.set_visible_child_name("result");
     }
 }
 
-/// `metaview --dump FILE` prints the report as text (no GUI), handy for scripts and CI.
-fn dump(path: &str) -> glib::ExitCode {
-    match analyze::analyze(std::path::Path::new(path)) {
-        Ok(r) => {
-            println!("# {}", r.kind);
-            for sec in r.sections.iter().filter(|s| !s.rows.is_empty()) {
-                println!("\n## {}", sec.title);
-                for (k, v) in &sec.rows {
-                    match v {
-                        Value::Text(t) => println!("{k}: {t}"),
-                        Value::List(l) => { println!("{k}:"); for i in l { println!("  - {i}"); } }
-                    }
-                }
-            }
-            glib::ExitCode::SUCCESS
-        }
-        Err(e) => { eprintln!("error: {e}"); glib::ExitCode::FAILURE }
+const USAGE: &str = "usage: metaview [FILE]\n       metaview --dump FILE...\n       metaview --install | --uninstall\n       metaview --version\n";
+
+fn dump(paths: &[String]) -> glib::ExitCode {
+    let mut out = std::io::stdout().lock();
+    let mut failed = false;
+    for (i, p) in paths.iter().enumerate() {
+        let text = match analyze::analyze(Path::new(p)) {
+            Ok(r) => r.to_text(),
+            Err(e) => { eprintln!("{p}: {e}"); failed = true; continue; }
+        };
+        let head = if paths.len() > 1 { format!("{}==> {p} <==\n", if i > 0 { "\n" } else { "" }) } else { String::new() };
+        // A closed pipe (`| head`) is not an error worth reporting.
+        if out.write_all(head.as_bytes()).and_then(|_| out.write_all(text.as_bytes())).is_err() { break; }
     }
+    if failed { glib::ExitCode::FAILURE } else { glib::ExitCode::SUCCESS }
 }
 
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() == 3 && args[1] == "--dump" {
-        return dump(&args[2]);
+    match args.get(1).map(String::as_str) {
+        Some("--version") => { println!("metaview {}", env!("CARGO_PKG_VERSION")); return glib::ExitCode::SUCCESS; }
+        Some("--help" | "-h") => { print!("{USAGE}"); return glib::ExitCode::SUCCESS; }
+        Some("--dump") if args.len() > 2 => return dump(&args[2..]),
+        Some("--dump") => { eprint!("{USAGE}"); return glib::ExitCode::from(2); }
+        _ => {}
     }
     if args.len() == 2 && (args[1] == "--install" || args[1] == "--uninstall") {
         let r = if args[1] == "--install" { install::install() } else { install::uninstall() };

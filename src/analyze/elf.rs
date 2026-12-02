@@ -1,6 +1,13 @@
 use crate::model::*;
 use goblin::elf::{dynamic, header, program_header, Elf};
 
+/// The UPX header sits near the start; the packer trailer near the end.
+fn has_upx_magic(d: &[u8]) -> bool {
+    const EDGE: usize = 64 << 10;
+    let has = |w: &[u8]| w.windows(4).any(|x| x == b"UPX!");
+    has(&d[..d.len().min(EDGE)]) || has(&d[d.len().saturating_sub(EDGE)..])
+}
+
 fn osabi(v: u8) -> String {
     match v {
         0 => "UNIX System V".into(), 1 => "HP-UX".into(), 2 => "NetBSD".into(), 3 => "Linux (GNU)".into(),
@@ -84,7 +91,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<Section>, String> {
     if dynnames.iter().any(|n| n.contains("rust_eh_personality")) || has(".rustc") { hints.push("Rust".into()); }
     if dynnames.iter().any(|n| n.starts_with("_ZN") || n.starts_with("_ZS")) { hints.push("C++ symbols".into()); }
     if has(".note.ABI-tag") { hints.push("glibc-linked".into()); }
-    if data.windows(4).any(|w| w == b"UPX!") { hints.push("UPX packed".into()); }
+    if has_upx_magic(data) { hints.push("UPX packed".into()); }
     if data.get(8..10) == Some(b"AI") { hints.push(format!("AppImage type {}", data.get(10).copied().unwrap_or(0))); }
     let mut out = vec![s, hd];
     if !hints.is_empty() { let mut x = Section::new("Hints"); x.kv("Detected", hints.join(", ")); out.push(x); }
@@ -122,4 +129,24 @@ pub fn appimage_squashfs_offset(data: &[u8]) -> Option<usize> {
         (le32(data, 0x20)? as usize, le16(data, 0x2E)? as usize, le16(data, 0x30)? as usize)
     };
     Some(shoff + shentsize * shnum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::has_upx_magic;
+
+    #[test]
+    fn upx_magic_only_at_edges() {
+        let mut d = vec![0u8; 1 << 20];
+        assert!(!has_upx_magic(&d));
+        d[100..104].copy_from_slice(b"UPX!");
+        assert!(has_upx_magic(&d));
+        d[100..104].fill(0);
+        let n = d.len();
+        d[n - 50..n - 46].copy_from_slice(b"UPX!");
+        assert!(has_upx_magic(&d));
+        d[n - 50..n - 46].fill(0);
+        d[500_000..500_004].copy_from_slice(b"UPX!");
+        assert!(!has_upx_magic(&d));
+    }
 }
