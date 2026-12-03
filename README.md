@@ -12,7 +12,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **APK** | package, versions, SDKs, launcher activity, debuggable / backup / cleartext flags, permissions (+ sensitive ones), components, ABIs, frameworks (Flutter, RN, Unity…), v1/v2/v3/v3.1 signing, v1 (JAR) and v2/v3 signature and content-digest verification (RSA, ECDSA P-256/P-384), signer certificate, native library ELF details incl. 16 KiB page-size readiness |
 | **IPA** | bundle ID, versions, minimum iOS, device families, privacy permissions, URL schemes, ATS, frameworks and extensions, provisioning profile (type, expiry, entitlements, certificates), main executable Mach-O |
 | **XAPK / APKS** | split APK list, manifest fields, full analysis of the base APK |
-| **MSIX / APPX** | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |
+| **MSIX / APPX** (+ .msixbundle) | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |
 | **Python wheel** | metadata, tags, native extensions, RECORD hash verification |
 | **AAB** | modules, archive contents, signing |
 | **.deb** | control fields, dependency lists, maintainer scripts, full file list, md5sums check |

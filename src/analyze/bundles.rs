@@ -230,6 +230,63 @@ pub fn msix(d: &[u8]) -> Result<Vec<Section>, String> {
     Ok(out)
 }
 
+fn all<'a, 'b>(from: roxmltree::Node<'a, 'b>, tag: &str) -> Vec<roxmltree::Node<'a, 'b>> {
+    from.descendants().filter(|n| n.is_element() && n.tag_name().name() == tag).collect()
+}
+
+pub fn msix_bundle(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut z = open(d)?;
+    let names = names_of(&z);
+    let raw = read(&mut z, "AppxMetadata/AppxBundleManifest.xml", 4 << 20).ok_or("AppxBundleManifest.xml is missing or too large")?;
+    let text = String::from_utf8_lossy(&raw);
+    let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    let attr = |n: &roxmltree::Node, k: &str| n.attribute(k).map(String::from);
+
+    let mut s = Section::new("Bundle identity");
+    if let Some(i) = all(doc.root(), "Identity").first() {
+        for k in ["Name", "Publisher", "Version"] {
+            if let Some(v) = attr(i, k) { s.kv(k, v); }
+        }
+    }
+    let pkgs = all(doc.root(), "Package");
+    let line = |n: &roxmltree::Node| {
+        let langs: Vec<String> = all(*n, "Resource").iter().filter_map(|r| attr(r, "Language")).collect();
+        let mut t = format!("{}  {}  {}  v{}", attr(n, "FileName").unwrap_or_default(), attr(n, "Type").unwrap_or_else(|| "application".into()),
+            attr(n, "Architecture").or(attr(n, "ResourceId")).unwrap_or_default(), attr(n, "Version").unwrap_or_default());
+        if let Some(sz) = attr(n, "Size").and_then(|v| v.parse::<u64>().ok()) { t += &format!("  ({})", human_size(sz)); }
+        if !langs.is_empty() { t += &format!("  [{}]", langs.join(", ")); }
+        t
+    };
+    s.kv("Packages", pkgs.len());
+    s.list("Package files", pkgs.iter().map(line).collect());
+
+    let mut ar = Section::new("Archive");
+    ar.kv("Entries", names.len());
+    ar.kv("Block map", yn(names.iter().any(|n| n == "AppxBlockMap.xml")));
+    let sig = read(&mut z, "AppxSignature.p7x", 4 << 20);
+    ar.kv("Signature", if sig.is_some() { "present (not verified)" } else { "unsigned" });
+    let mut out = vec![s, ar];
+    if let Some(blob) = sig {
+        let cs = certs::to_section("Signing certificate", &certs::scan(&blob));
+        if !cs.is_empty() { out.push(cs); }
+    }
+
+    let app = pkgs.iter().find(|n| attr(n, "Type").map_or(true, |t| t.eq_ignore_ascii_case("application")) && attr(n, "FileName").is_some());
+    let mut note = Section::new("App package");
+    match app.and_then(|n| attr(n, "FileName")) {
+        None => { note.kv("Note", "the bundle lists no application package"); }
+        Some(f) => match read(&mut z, &f, 1 << 30) {
+            None => { note.kv("Note", format!("{f} not found in the archive or larger than 1 GiB, not analyzed")); }
+            Some(bytes) => match msix(&bytes) {
+                Ok(secs) => { out.extend(prefixed(secs, &format!("App package {f}"))); return Ok(out); }
+                Err(e) => { note.kv("Error", format!("{f}: {e}")); }
+            },
+        },
+    }
+    out.push(note);
+    Ok(out)
+}
+
 // ---------------------------------------------------------------- wheel
 
 fn headers(t: &str) -> Vec<(String, String)> {
@@ -460,5 +517,52 @@ mod tests {
         assert_eq!(b64url(&[0xfb, 0xff, 0xfe]), "-__-");
         assert_eq!(b64url(b"ab"), "YWI");
         assert_eq!(b64url(b"a"), "YQ");
+    }
+
+    const INNER: &str = "<Package xmlns=\"http://schemas.microsoft.com/appx/manifest/foundation/windows10\"><Identity Name=\"Acme.Demo\" Publisher=\"CN=Acme\" Version=\"1.2.3.4\" ProcessorArchitecture=\"x64\"/><Applications><Application Id=\"App\" Executable=\"demo.exe\"/></Applications></Package>";
+
+    fn bundle_xml(app_file: &str) -> String {
+        format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Bundle xmlns=\"http://schemas.microsoft.com/appx/2013/bundle\" SchemaVersion=\"6.0.0.0\">\
+          <Identity Name=\"Acme.Demo\" Publisher=\"CN=Acme\" Version=\"1.2.3.0\"/><Packages>\
+          <Package Type=\"resource\" Version=\"1.2.3.0\" FileName=\"res.de.msix\" ResourceId=\"de\" Size=\"10\"><Resources><Resource Language=\"de\"/></Resources></Package>\
+          <Package Type=\"application\" Version=\"1.2.3.0\" Architecture=\"x64\" FileName=\"{app_file}\" Size=\"2048\"><Resources><Resource Language=\"en-US\"/></Resources></Package>\
+          </Packages></Bundle>")
+    }
+
+    #[test]
+    fn msixbundle_lists_packages_and_analyzes_the_app_package() {
+        let inner = build(&[("AppxManifest.xml", INNER.as_bytes())]);
+        let d = build(&[("AppxMetadata/AppxBundleManifest.xml", bundle_xml("app.x64.msix").as_bytes()), ("AppxBlockMap.xml", b"x"), ("res.de.msix", b"r"), ("app.x64.msix", &inner)]);
+        assert!(super::super::detect(&d) == super::super::Kind::MsixBundle);
+        let secs = msix_bundle(&d).unwrap();
+        assert_eq!(text(&secs, "Bundle identity", "Name"), Some("Acme.Demo"));
+        assert_eq!(text(&secs, "Bundle identity", "Packages"), Some("2"));
+        let list = secs.iter().find(|s| s.title == "Bundle identity").unwrap().rows.iter().find_map(|(k, v)| match v { Value::List(l) if k.starts_with("Package files") => Some(l.clone()), _ => None }).unwrap();
+        assert_eq!(list[0], "res.de.msix  resource  de  v1.2.3.0  (10 B)  [de]");
+        assert_eq!(list[1], "app.x64.msix  application  x64  v1.2.3.0  (2.00 KiB)  [en-US]");
+        assert_eq!(text(&secs, "App package app.x64.msix: Package identity", "Name"), Some("Acme.Demo"));
+        assert_eq!(text(&secs, "App package app.x64.msix: Package identity", "Architecture"), Some("x64"));
+        assert_eq!(text(&secs, "Archive", "Signature"), Some("unsigned"));
+    }
+
+    #[test]
+    fn msixbundle_package_type_is_case_insensitive() {
+        let inner = build(&[("AppxManifest.xml", INNER.as_bytes())]);
+        let x = bundle_xml("a.msix").replace("Type=\"application\"", "Type=\"Application\"");
+        let secs = msix_bundle(&build(&[("AppxMetadata/AppxBundleManifest.xml", x.as_bytes()), ("a.msix", &inner)])).unwrap();
+        assert_eq!(text(&secs, "App package a.msix: Package identity", "Name"), Some("Acme.Demo"));
+    }
+
+    #[test]
+    fn msixbundle_edge_cases() {
+        let x = bundle_xml("missing.msix");
+        let d = build(&[("AppxMetadata/AppxBundleManifest.xml", x.as_bytes())]);
+        assert!(text(&msix_bundle(&d).unwrap(), "App package", "Note").unwrap().starts_with("missing.msix not found"));
+        let bad = build(&[("AppxMetadata/AppxBundleManifest.xml", x.as_bytes()), ("missing.msix", b"not a zip")]);
+        assert!(text(&msix_bundle(&bad).unwrap(), "App package", "Error").unwrap().starts_with("missing.msix:"));
+        assert!(msix_bundle(&build(&[("x", b"1")])).is_err());
+        assert!(msix_bundle(&build(&[("AppxMetadata/AppxBundleManifest.xml", b"<Bundle")])).is_err());
+        let none = build(&[("AppxMetadata/AppxBundleManifest.xml", b"<Bundle xmlns=\"urn:x\"><Packages/></Bundle>".as_slice())]);
+        assert_eq!(text(&msix_bundle(&none).unwrap(), "App package", "Note"), Some("the bundle lists no application package"));
     }
 }
