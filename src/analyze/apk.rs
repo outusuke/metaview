@@ -1,4 +1,4 @@
-use super::{apksig, axml, certs};
+use super::{apksig, axml, certs, jarsig};
 use crate::model::*;
 use std::io::Read;
 use zip::ZipArchive;
@@ -113,7 +113,16 @@ pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     let sig = apksig::verify(data);
     for (k, v) in &sig.rows { sg.kv(k, v); }
     if !sig.rows.is_empty() { sg.kv("Trust", "the signing certificate is not checked against any trust store"); }
-    if !v1.is_empty() { sg.kv("v1 verification", "not verified"); }
+    let v1sig = if v1.is_empty() { None } else { jarsig::verify(&mut z, !is_aab) };
+    if let Some(o) = &v1sig {
+        let stripped = o.also_signed.iter().find(|n| match n { 2 => !ids.contains(&0x7109871a), 3 => !ids.contains(&0xf05368c0), _ => false });
+        match stripped {
+            Some(n) if o.text.starts_with("valid") => sg.kv("v1 verification", format!("INVALID: the signature file says the APK is also signed with scheme v{n}, but that block is missing (stripped?)")),
+            _ => sg.kv("v1 verification", &o.text),
+        };
+    } else if !v1.is_empty() {
+        sg.kv("v1 verification", "not verified");
+    }
     sg.list("Signature files", v1.clone());
     out.push(sg);
     let mut have_cert = false;

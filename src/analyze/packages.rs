@@ -271,6 +271,16 @@ pub fn zip_generic(d: &[u8]) -> Result<Vec<Section>, String> {
         }
         if !j.is_empty() { out.push(j); }
     }
+    if let Some(v) = super::jarsig::verify(&mut z, false) {
+        let mut sg = Section::new("JAR signature");
+        sg.kv("v1 verification", &v.text);
+        sg.kv("Trust", "the signing certificate is not checked against any trust store");
+        out.push(sg);
+        if let Some(der) = &v.cert {
+            let cs = super::certs::to_section("Signing certificate", &super::certs::scan(der));
+            if !cs.is_empty() { out.push(cs); }
+        }
+    }
     let mut c = Section::new("Contents");
     c.list("Entries", list);
     out.push(c);

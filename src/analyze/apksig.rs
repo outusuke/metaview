@@ -108,13 +108,13 @@ enum Ver {
     P384,
 }
 
-enum Curve {
+pub(super) enum Curve {
     P256,
     P384,
     Other,
 }
 
-fn curve(spki: &SubjectPublicKeyInfo) -> Curve {
+pub(super) fn curve(spki: &SubjectPublicKeyInfo) -> Curve {
     match spki.algorithm.parameters.as_ref().and_then(|p| p.as_oid().ok()) {
         Some(o) if o == oid!(1.2.840.10045.3.1.7) => Curve::P256,
         Some(o) if o == oid!(1.3.132.0.34) => Curve::P384,
@@ -136,10 +136,14 @@ fn alg(id: u32, c: &Curve) -> Option<(&'static str, bool, Ver)> {
 }
 
 fn p384_ok(key: &[u8], msg: &[u8], sha512: bool, sig: &[u8]) -> bool {
-    use p384::ecdsa::{signature::hazmat::PrehashVerifier, Signature, VerifyingKey};
     let h = if sha512 { Sha512::digest(msg).to_vec() } else { Sha256::digest(msg).to_vec() };
+    p384_prehash_ok(key, &h, sig)
+}
+
+pub(super) fn p384_prehash_ok(key: &[u8], hash: &[u8], sig: &[u8]) -> bool {
+    use p384::ecdsa::{signature::hazmat::PrehashVerifier, Signature, VerifyingKey};
     let (Ok(k), Ok(s)) = (VerifyingKey::from_sec1_bytes(key), Signature::from_der(sig)) else { return false };
-    k.verify_prehash(&h, &s).is_ok()
+    k.verify_prehash(hash, &s).is_ok()
 }
 
 enum Fail {

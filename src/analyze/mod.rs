@@ -4,6 +4,7 @@ mod axml;
 mod bundles;
 mod certs;
 mod elf;
+mod jarsig;
 mod macho;
 mod packages;
 mod pe;
