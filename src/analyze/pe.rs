@@ -79,7 +79,11 @@ pub fn parse(data: &[u8]) -> Result<Vec<Section>, String> {
         if dd.get_clr_runtime_header().is_some() { hints.push(".NET assembly (CLR)".to_string()); }
         if let Some(c) = dd.get_certificate_table() {
             hd.kv("Authenticode signature", format!("present ({} bytes)", c.size));
-            if let Some(blob) = data.get(c.virtual_address as usize..(c.virtual_address + c.size) as usize) {
+            if let Some(v) = super::authenticode::verify(data) {
+                hd.kv("Authenticode verification", v);
+                hd.kv("Authenticode trust", "chain, revocation and timestamps are not checked");
+            }
+            if let Some(blob) = (c.virtual_address as usize).checked_add(c.size as usize).and_then(|e| data.get(c.virtual_address as usize..e)) {
                 let cs = certs::to_section("Signing certificates", &certs::scan(blob.get(8..).unwrap_or(blob)));
                 if !cs.is_empty() { cert_section = Some(cs); }
             }

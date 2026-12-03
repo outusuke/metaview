@@ -12,7 +12,7 @@ use x509_parser::prelude::*;
 const HASH_CAP: u64 = 4 << 30;
 
 #[derive(Clone, Copy, PartialEq)]
-enum H {
+pub(super) enum H {
     S1,
     S256,
     S384,
@@ -29,7 +29,7 @@ impl H {
             _ => return None,
         })
     }
-    fn from_oid(a: &Any) -> Option<H> {
+    pub(super) fn from_oid(a: &Any) -> Option<H> {
         let is = |o: Oid| a.data == o.as_bytes();
         if is(oid!(1.3.14.3.2.26)) { Some(H::S1) }
         else if is(oid!(2.16.840.1.101.3.4.2.1)) { Some(H::S256) }
@@ -37,10 +37,10 @@ impl H {
         else if is(oid!(2.16.840.1.101.3.4.2.3)) { Some(H::S512) }
         else { None }
     }
-    fn label(self) -> &'static str {
+    pub(super) fn label(self) -> &'static str {
         match self { H::S1 => "SHA-1", H::S256 => "SHA-256", H::S384 => "SHA-384", H::S512 => "SHA-512" }
     }
-    fn new(self) -> Box<dyn DynDigest> {
+    pub(super) fn new(self) -> Box<dyn DynDigest> {
         match self {
             H::S1 => Box::new(Sha1::new()),
             H::S256 => Box::new(Sha256::new()),
@@ -48,7 +48,7 @@ impl H {
             H::S512 => Box::new(Sha512::new()),
         }
     }
-    fn sum(self, d: &[u8]) -> Vec<u8> {
+    pub(super) fn sum(self, d: &[u8]) -> Vec<u8> {
         let mut h = self.new();
         h.update(d);
         h.finalize().to_vec()
@@ -123,12 +123,12 @@ fn digest_attrs<'a>(s: &'a Sect, suffix: &'a str) -> impl Iterator<Item = (H, &'
     s.attrs.iter().filter_map(move |(k, v)| Some((H::from_name(k.strip_suffix(suffix)?)?, v.trim())))
 }
 
-fn tlv(d: &[u8]) -> Option<(Any<'_>, &[u8], &[u8])> {
+pub(super) fn tlv(d: &[u8]) -> Option<(Any<'_>, &[u8], &[u8])> {
     let (rest, a) = Any::from_ber(d).ok()?;
     Some((a, &d[..d.len() - rest.len()], rest))
 }
 
-fn kids(mut d: &[u8]) -> Option<Vec<(Any<'_>, &[u8])>> {
+pub(super) fn kids(mut d: &[u8]) -> Option<Vec<(Any<'_>, &[u8])>> {
     let mut v = Vec::new();
     while !d.is_empty() {
         let (a, raw, rest) = tlv(d)?;
@@ -138,7 +138,7 @@ fn kids(mut d: &[u8]) -> Option<Vec<(Any<'_>, &[u8])>> {
     Some(v)
 }
 
-fn ctx(a: &Any, tag: u32) -> bool {
+pub(super) fn ctx(a: &Any, tag: u32) -> bool {
     a.class() == Class::ContextSpecific && a.tag().0 == tag
 }
 
@@ -149,7 +149,7 @@ fn trim0(mut b: &[u8]) -> &[u8] {
     b
 }
 
-enum Res {
+pub(super) enum Res {
     Ok(String),
     Invalid(String),
     Skip(String),
@@ -205,7 +205,7 @@ fn check_signer(sf: &[u8], certs: &[&[u8]], si: &Any) -> Res {
                 })
             });
             if md.as_deref() != Some(&dh.sum(sf)[..]) {
-                return bad("signed message digest does not match the .SF file");
+                return bad("signed message digest does not match the signed content");
             }
             signed = [&[0x31u8][..], &raw[1..]].concat();
             &signed
@@ -254,10 +254,10 @@ fn check_signer(sf: &[u8], certs: &[&[u8]], si: &Any) -> Res {
     } else {
         return Res::Skip("unsupported signer key type".into());
     };
-    if ok { Res::Ok(name) } else { bad("signature over the .SF file does not verify") }
+    if ok { Res::Ok(name) } else { bad("signature does not verify") }
 }
 
-fn check_block(blk: &[u8], sf: &[u8]) -> Result<(Vec<Res>, Vec<u8>), String> {
+pub(super) fn check_block(blk: &[u8], sf: &[u8]) -> Result<(Vec<Res>, Vec<u8>), String> {
     let bad = || "malformed PKCS#7 signature block".to_string();
     let (top, _, _) = tlv(blk).ok_or_else(bad)?;
     let k = kids(top.data).ok_or_else(bad)?;
@@ -532,7 +532,7 @@ mod tests {
     fn changed_signature_is_invalid() {
         for d in [RSA, EC384, EC256, RSA1024] {
             let d = rewrite(d, |n, mut b| { if n.ends_with(".RSA") || n.ends_with(".EC") { *b.last_mut().unwrap() ^= 1; } Some(b) }, &[]);
-            assert!(run(&d, false).contains("signature over the .SF file does not verify"), "{}", run(&d, false));
+            assert!(run(&d, false).contains("signature does not verify"), "{}", run(&d, false));
         }
     }
 

@@ -1,5 +1,6 @@
 mod apk;
 mod apksig;
+mod authenticode;
 mod axml;
 mod bundles;
 mod certs;
