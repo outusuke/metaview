@@ -1,6 +1,9 @@
 //! Linux/Android package & container formats: deb, rpm, SquashFS (snap), Java class, DEX, scripts, jar/zip.
 use crate::model::*;
 use std::collections::HashMap;
+use md5::Md5;
+use sha1::Sha1;
+use sha2::{Digest, Sha256, Sha384, Sha512};
 use std::io::{self, Cursor, Read, Write};
 
 // ------------------------------------------------------------------ deb
@@ -64,17 +67,20 @@ pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
     }
     let mut out = Vec::new();
     let mut files = Section::new("Package contents");
+    let mut md5sums: Option<String> = None;
     if let Some((n, b)) = members.iter().find(|(n, _)| n.starts_with("control.tar")) {
         let tar = decompress(n, b, MAX_UNPACKED)?;
         let mut ar = tar::Archive::new(Cursor::new(tar));
         let mut ctl = String::new();
         let mut ctl_files = Vec::new();
+        let mut md5s: Option<String> = None;
         for e in ar.entries().map_err(|e| e.to_string())?.flatten() {
             let mut e = e;
             let path = e.path().map(|p| p.to_string_lossy().trim_start_matches("./").to_string()).unwrap_or_default();
             if path.is_empty() { continue; }
             ctl_files.push(path.clone());
             if path == "control" { e.read_to_string(&mut ctl).ok(); }
+            if path == "md5sums" { md5s = Some(String::new()); e.read_to_string(md5s.as_mut().unwrap()).ok(); }
         }
         let mut c = Section::new("Control");
         let mut fields: Vec<(String, String)> = Vec::new();
@@ -98,22 +104,42 @@ pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
         let scripts: Vec<String> = ctl_files.iter().filter(|f| ["preinst", "postinst", "prerm", "postrm", "config", "triggers"].contains(&f.as_str())).cloned().collect();
         s.kv("Maintainer scripts", if scripts.is_empty() { "none".into() } else { scripts.join(", ") });
         files.list("Control files", ctl_files);
+        md5sums = md5s;
     }
     if let Some((n, b)) = members.iter().find(|(n, _)| n.starts_with("data.tar")) {
         match decompress(n, b, MAX_UNPACKED) {
             Ok(tar) => {
                 let mut ar = tar::Archive::new(Cursor::new(tar));
                 let (mut total, mut list) = (0u64, Vec::new());
+                let mut sums: HashMap<String, String> = HashMap::new();
                 if let Ok(es) = ar.entries() {
-                    for e in es.flatten() {
+                    for mut e in es.flatten() {
                         total += e.size();
-                        list.push(format!("{}  ({})", e.path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(), human_size(e.size())));
+                        let path = e.path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                        list.push(format!("{path}  ({})", human_size(e.size())));
+                        let key = path.trim_start_matches("./").to_string();
+                        match e.header().entry_type() {
+                            tar::EntryType::Regular | tar::EntryType::Continuous => {
+                                let mut h = Md5::new();
+                                if io::copy(&mut e, &mut h).is_ok() { sums.insert(key, hex(&h.finalize())); }
+                            }
+                            // md5sums lists hardlinked names, but tar stores no data for the second one
+                            tar::EntryType::Link => {
+                                let t = e.link_name().ok().flatten().map(|l| l.to_string_lossy().trim_start_matches("./").to_string());
+                                if let Some(v) = t.and_then(|t| sums.get(&t).cloned()) { sums.insert(key, v); }
+                            }
+                            _ => {}
+                        }
                     }
                 }
+                if let Some(m) = &md5sums { s.kv("md5sums", check_md5sums(m, &sums)); }
                 s.kv("Installed size (payload)", human_size(total));
                 files.list("Files", list);
             }
-            Err(e) => { s.kv("Payload", format!("not listed: {e}")); }
+            Err(e) => {
+                s.kv("Payload", format!("not listed: {e}"));
+                if md5sums.is_some() { s.kv("md5sums", "not verified: payload could not be unpacked"); }
+            }
         }
     }
     let mut v = vec![s];
@@ -122,8 +148,24 @@ pub fn deb(data: &[u8]) -> Result<Vec<Section>, String> {
     Ok(v)
 }
 
+fn check_md5sums(list: &str, sums: &HashMap<String, String>) -> String {
+    let (mut ok, mut bad, mut missing) = (0, Vec::new(), Vec::new());
+    for l in list.lines() {
+        let Some((h, p)) = l.split_once("  ") else { continue };
+        match sums.get(p.trim_start_matches("./")) {
+            Some(s) if s.eq_ignore_ascii_case(h.trim()) => ok += 1,
+            Some(_) => bad.push(p),
+            None => missing.push(p),
+        }
+    }
+    match (bad.first(), missing.first()) {
+        (None, None) => format!("valid ({ok} files)"),
+        _ => format!("INVALID: {} differ, {} missing from data.tar (first: {})", bad.len(), missing.len(), bad.first().or(missing.first()).unwrap()),
+    }
+}
+
 // ------------------------------------------------------------------ rpm
-enum Tag { S(String), A(Vec<String>), I(Vec<u64>) }
+enum Tag { S(String), A(Vec<String>), I(Vec<u64>), B(Vec<u8>) }
 
 fn rpm_header(d: &[u8], pos: usize) -> Result<(HashMap<u32, Tag>, usize), String> {
     if d.get(pos..pos + 3) != Some(&[0x8e, 0xad, 0xe8]) { return Err("bad RPM header magic".into()); }
@@ -146,6 +188,7 @@ fn rpm_header(d: &[u8], pos: usize) -> Result<(HashMap<u32, Tag>, usize), String
             8 => { let mut p = at; let mut v = vec![]; for _ in 0..cnt.min(100_000) { let (s, np) = cstr(p); v.push(s); p = np; } Tag::A(v) }
             3 => Tag::I((0..cnt.min(10_000)).filter_map(|k| be16(d, at + k * 2).map(|x| x as u64)).collect()),
             4 => Tag::I((0..cnt.min(10_000)).filter_map(|k| be32(d, at + k * 4).map(|x| x as u64)).collect()),
+            7 => match d.get(at..at.saturating_add(cnt.min(1 << 20))) { Some(b) => Tag::B(b.to_vec()), None => continue },
             5 => Tag::I((0..cnt.min(10_000)).filter_map(|k| d.get(at + k * 8..at + k * 8 + 8).map(|b| u64::from_be_bytes(b.try_into().unwrap()))).collect()),
             _ => continue,
         };
@@ -158,7 +201,8 @@ pub fn rpm(d: &[u8]) -> Result<Vec<Section>, String> {
     let mut s = Section::new("RPM package");
     s.kv("Kind", if be16(d, 6) == Some(1) { "source RPM" } else { "binary RPM" });
     let (sig, end) = rpm_header(d, 96)?;
-    let (h, _) = rpm_header(d, (end + 7) & !7)?;
+    let hstart = (end + 7) & !7;
+    let (h, hend) = rpm_header(d, hstart)?;
     let st = |t: u32| match h.get(&t) { Some(Tag::S(x)) => Some(x.clone()), _ => None };
     let ar = |t: u32| match h.get(&t) { Some(Tag::A(x)) => x.clone(), _ => vec![] };
     let n = |t: u32| match h.get(&t) { Some(Tag::I(x)) => x.first().copied(), _ => None };
@@ -174,7 +218,8 @@ pub fn rpm(d: &[u8]) -> Result<Vec<Section>, String> {
         if st(t).is_some() { scripts.push(l); }
     }
     s.kv("Scriptlets", if scripts.is_empty() { "none".into() } else { scripts.join(", ") });
-    s.kv("Signed (RSA/PGP header)", yn(sig.contains_key(&268) || sig.contains_key(&269) || sig.contains_key(&1002) || sig.contains_key(&1003)));
+    s.kv("Signed (RSA/PGP header)", yn(PGP_TAGS.iter().any(|(t, _)| sig.contains_key(t))));
+    rpm_integrity(d, &sig, &h, hstart, hend, &mut s);
     let mut dep = Section::new("Dependencies & files");
     dep.list("Requires", ar(1049));
     dep.list("Provides", ar(1047));
@@ -187,6 +232,119 @@ pub fn rpm(d: &[u8]) -> Result<Vec<Section>, String> {
     }).collect();
     dep.list("Files", files);
     Ok(vec![s, dep])
+}
+
+const PGP_TAGS: [(u32, &str); 4] = [(268, "header"), (267, "header"), (1002, "header and payload"), (1005, "header and payload")];
+
+fn digest_by_id(id: u64, data: &[u8]) -> Option<String> {
+    Some(match id {
+        2 => hex(&Sha1::digest(data)),
+        8 => hex(&Sha256::digest(data)),
+        9 => hex(&Sha384::digest(data)),
+        10 => hex(&Sha512::digest(data)),
+        _ => return None,
+    })
+}
+
+fn rpm_integrity(d: &[u8], sig: &HashMap<u32, Tag>, h: &HashMap<u32, Tag>, hstart: usize, hend: usize, s: &mut Section) {
+    let text = |m: &HashMap<u32, Tag>, t: u32| match m.get(&t) { Some(Tag::S(x)) => Some(x.to_ascii_lowercase()), _ => None };
+    let num = |t: u32| match sig.get(&t) { Some(Tag::I(x)) => x.first().copied(), _ => None };
+    let Some(header) = d.get(hstart..hend) else {
+        s.kv("Header digest", "INVALID: header is truncated");
+        return;
+    };
+    let hd: Vec<(&str, String, String)> = [(273, "SHA-256", 8), (269, "SHA-1", 2)].into_iter()
+        .filter_map(|(t, n, id)| Some((n, text(sig, t)?, digest_by_id(id, header)?))).collect();
+    match hd.iter().find(|(_, want, got)| want != got) {
+        Some((n, ..)) => { s.kv("Header digest", format!("INVALID: {n} does not match")); }
+        None if !hd.is_empty() => { s.kv("Header digest", format!("valid ({})", hd.iter().map(|x| x.0).collect::<Vec<_>>().join(", "))); }
+        None => {}
+    }
+    let rest = &d[hstart..];
+    let (mut parts, mut bad) = (Vec::new(), Vec::new());
+    if let Some(want) = num(1000).or(num(270)) {
+        if want == rest.len() as u64 { parts.push(format!("size {}", rest.len())) } else { bad.push("size") }
+    }
+    if let Some(Tag::B(m)) = sig.get(&1004) {
+        if m[..] == Md5::digest(rest)[..] { parts.push("MD5".into()) } else { bad.push("MD5") }
+    }
+    if !bad.is_empty() {
+        s.kv("Header+payload", format!("INVALID: {} does not match", bad.join(", ")));
+    } else if !parts.is_empty() {
+        s.kv("Header+payload", format!("valid ({})", parts.join(", ")));
+    }
+    let (digs, algo) = (match h.get(&5092) { Some(Tag::A(x)) => x.clone(), _ => vec![] }, match h.get(&5093) { Some(Tag::I(x)) => x.first().copied(), _ => None });
+    if let (Some(want), Some(id)) = (digs.first(), algo) {
+        match digest_by_id(id, &d[hend..]) {
+            Some(got) if got.eq_ignore_ascii_case(want) => { s.kv("Payload digest", "valid"); }
+            Some(_) => { s.kv("Payload digest", "INVALID: does not match"); }
+            None => { s.kv("Payload digest", format!("not verified: unsupported digest algorithm {id}")); }
+        }
+    }
+    for (t, scope) in PGP_TAGS {
+        if let Some(Tag::B(b)) = sig.get(&t) {
+            let who = pgp_sig(b).map_or("unreadable OpenPGP signature".to_string(), |p| p.describe());
+            s.kv("PGP signature", format!("{who}; covers {scope}; the signature itself is not verified (no keyring)"));
+            break;
+        }
+    }
+}
+
+struct Pgp { algo: u8, hash: u8, key_id: Option<[u8; 8]>, created: Option<u32> }
+
+impl Pgp {
+    fn describe(&self) -> String {
+        let a = match self.algo { 1 => "RSA".into(), 17 => "DSA".into(), 19 => "ECDSA".into(), 22 => "EdDSA".into(), n => format!("algorithm {n}") };
+        let h = match self.hash { 1 => "MD5".into(), 2 => "SHA-1".into(), 8 => "SHA-256".into(), 9 => "SHA-384".into(), 10 => "SHA-512".into(), 11 => "SHA-224".into(), n => format!("hash {n}") };
+        let mut t = format!("{a}/{h}");
+        match self.key_id { Some(k) => t += &format!(", key ID {}", hex(&k).to_uppercase()), None => t += ", no key ID" }
+        if let Some(c) = self.created { t += &format!(", created {}", fmt_unix(c as i64)); }
+        t
+    }
+}
+
+fn pgp_sig(b: &[u8]) -> Option<Pgp> {
+    let tag = *b.first()?;
+    let (len, off): (usize, usize) = match (tag & 0x80 != 0, tag & 0x40 != 0) {
+        (true, true) if tag & 0x3f == 2 => match *b.get(1)? as usize {
+            l @ 0..=191 => (l, 2),
+            l @ 192..=223 => (((l - 192) << 8) + *b.get(2)? as usize + 192, 3),
+            255 => (be32(b, 2)? as usize, 6),
+            _ => return None,
+        },
+        (true, false) if (tag >> 2) & 0xf == 2 => match tag & 3 {
+            0 => (*b.get(1)? as usize, 2),
+            1 => (be16(b, 1)? as usize, 3),
+            2 => (be32(b, 1)? as usize, 5),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let body = b.get(off..off.checked_add(len)?.min(b.len()))?;
+    match *body.first()? {
+        3 => Some(Pgp { algo: *body.get(15)?, hash: *body.get(16)?, key_id: body.get(7..15)?.try_into().ok(), created: be32(body, 3) }),
+        4 => {
+            let hl = be16(body, 4)? as usize;
+            let ul = be16(body, 6 + hl)? as usize;
+            let (hashed, unhashed) = (body.get(6..6 + hl)?, body.get(8 + hl..8 + hl + ul)?);
+            let mut p = Pgp { algo: *body.get(2)?, hash: *body.get(3)?, key_id: None, created: None };
+            for mut sp in [hashed, unhashed] {
+                while let Some(&l) = sp.first() {
+                    let (n, o): (usize, usize) = match l { 0..=191 => (l as usize, 1), 192..=254 => ((((l as usize) - 192) << 8) + *sp.get(1)? as usize + 192, 2), _ => (be32(sp, 1)? as usize, 5) };
+                    let Some(d) = sp.get(o..o.checked_add(n)?) else { break };
+                    match (d.first().map(|t| t & 0x7f), d.get(1..)) {
+                        (Some(16), Some(v)) if v.len() == 8 => p.key_id = p.key_id.or(v.try_into().ok()),
+                        (Some(33), Some(v)) if v.len() == 21 => p.key_id = p.key_id.or(v[13..].try_into().ok()),
+                        (Some(2), Some(v)) if v.len() == 4 => p.created = be32(v, 0),
+                        _ => {}
+                    }
+                    sp = &sp[o + n..];
+                }
+            }
+            Some(p)
+        }
+        _ => None,
+    }
 }
 
 // ------------------------------------------------------------- squashfs
@@ -356,5 +514,120 @@ mod tests {
         deb.extend_from_slice(b"control.tar.gz  not-a-number-here");
         deb.resize(deb.len() + 40, b' ');
         assert!(super::deb(&deb).is_err());
+    }
+
+    const RPM_SIGNED: &[u8] = include_bytes!("testdata/hello-signed.rpm");
+    const RPM_UNSIGNED: &[u8] = include_bytes!("testdata/hello-unsigned.rpm");
+    const DEB: &[u8] = include_bytes!("testdata/hello.deb");
+
+    fn text(secs: &[Section], k: &str) -> String {
+        secs.iter().flat_map(|s| s.rows.iter()).find_map(|(n, v)| match v { Value::Text(t) if n == k => Some(t.clone()), _ => None }).unwrap_or_default()
+    }
+
+    fn rpm_row(d: &[u8], k: &str) -> String {
+        text(&super::rpm(d).unwrap(), k)
+    }
+
+    fn patched(d: &[u8], f: impl Fn(&mut Vec<u8>)) -> Vec<u8> {
+        let mut v = d.to_vec();
+        f(&mut v);
+        v
+    }
+
+    #[test]
+    fn rpm_digests_are_valid() {
+        for d in [RPM_SIGNED, RPM_UNSIGNED] {
+            assert_eq!(rpm_row(d, "Header digest"), "valid (SHA-256, SHA-1)");
+            assert!(rpm_row(d, "Header+payload").starts_with("valid (size ") && rpm_row(d, "Header+payload").ends_with("MD5)"));
+            assert_eq!(rpm_row(d, "Payload digest"), "valid");
+        }
+    }
+
+    #[test]
+    fn rpm_header_digest_is_not_a_signature() {
+        assert_eq!(rpm_row(RPM_UNSIGNED, "Signed (RSA/PGP header)"), "no");
+        assert_eq!(rpm_row(RPM_UNSIGNED, "PGP signature"), "");
+        assert_eq!(rpm_row(RPM_SIGNED, "Signed (RSA/PGP header)"), "yes");
+    }
+
+    #[test]
+    fn rpm_pgp_key_id_matches_rpm_k() {
+        let t = rpm_row(RPM_SIGNED, "PGP signature");
+        assert!(t.starts_with("RSA/SHA-512, key ID 96D63B14ABD9305C, created ") && t.contains("not verified"), "{t}");
+    }
+
+    #[test]
+    fn rpm_changed_header_is_invalid() {
+        let d = patched(RPM_SIGNED, |v| { let i = v.windows(12).position(|w| w == b"Test package").unwrap(); v[i] = b'X'; });
+        assert_eq!(rpm_row(&d, "Header digest"), "INVALID: SHA-256 does not match");
+        assert_eq!(rpm_row(&d, "Header+payload"), "INVALID: MD5 does not match");
+        assert_eq!(rpm_row(&d, "Payload digest"), "valid");
+    }
+
+    #[test]
+    fn rpm_changed_payload_is_invalid() {
+        let d = patched(RPM_SIGNED, |v| *v.last_mut().unwrap() ^= 1);
+        assert_eq!(rpm_row(&d, "Header digest"), "valid (SHA-256, SHA-1)");
+        assert_eq!(rpm_row(&d, "Header+payload"), "INVALID: MD5 does not match");
+        assert_eq!(rpm_row(&d, "Payload digest"), "INVALID: does not match");
+    }
+
+    #[test]
+    fn rpm_truncated_payload_fails_size() {
+        let d = &RPM_SIGNED[..RPM_SIGNED.len() - 7];
+        assert_eq!(rpm_row(d, "Header+payload"), "INVALID: size, MD5 does not match");
+    }
+
+    #[test]
+    fn pgp_v3_and_v4_key_ids() {
+        let mut v3 = vec![0x89, 0, 19, 3, 5, 0];
+        v3.extend([0, 0, 0, 1]);
+        v3.extend([1, 2, 3, 4, 5, 6, 7, 8]);
+        v3.extend([1, 8, 0, 0, 0]);
+        assert_eq!(pgp_sig(&v3).unwrap().describe(), format!("RSA/SHA-256, key ID 0102030405060708, created {}", fmt_unix(1)));
+        let mut body = vec![4, 0, 1, 2, 0, 0, 0, 23, 22, 33, 4];
+        body.extend(0..20u8);
+        let mut v4 = vec![0xc2, body.len() as u8];
+        v4.extend(body);
+        assert_eq!(pgp_sig(&v4).unwrap().describe(), "RSA/SHA-1, key ID 0C0D0E0F10111213");
+        assert!(pgp_sig(&v4[..9]).is_none());
+        assert!(pgp_sig(b"").is_none());
+    }
+
+    fn tar_files(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        for (n, c) in files {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(c.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            b.append_data(&mut h, n, *c).unwrap();
+        }
+        b.into_inner().unwrap()
+    }
+
+    fn deb_with(md5sums: &str, files: &[(&str, &[u8])]) -> Vec<Section> {
+        let ctl = tar_files(&[("./control", b"Package: d\nVersion: 1\n"), ("./md5sums", md5sums.as_bytes())]);
+        let mut deb = b"!<arch>\n".to_vec();
+        deb.extend(ar_member("debian-binary", b"2.0\n"));
+        deb.extend(ar_member("control.tar.gz", &gzip(&ctl)));
+        deb.extend(ar_member("data.tar.gz", &gzip(&tar_files(files))));
+        super::deb(&deb).unwrap()
+    }
+
+    #[test]
+    fn deb_md5sums_from_dpkg_deb_incl_hardlink() {
+        assert_eq!(text(&super::deb(DEB).unwrap(), "md5sums"), "valid (3 files)");
+    }
+
+    #[test]
+    fn deb_md5sums_mismatch_and_missing() {
+        let good = hex(&Md5::digest(b"x"));
+        let ok = deb_with(&format!("{good}  usr/bin/demo\n"), &[("./usr/bin/demo", b"x")]);
+        assert_eq!(text(&ok, "md5sums"), "valid (1 files)");
+        let bad = deb_with(&format!("{good}  usr/bin/demo\n"), &[("./usr/bin/demo", b"y")]);
+        assert_eq!(text(&bad, "md5sums"), "INVALID: 1 differ, 0 missing from data.tar (first: usr/bin/demo)");
+        let gone = deb_with(&format!("{good}  usr/bin/gone\n"), &[("./usr/bin/demo", b"x")]);
+        assert_eq!(text(&gone, "md5sums"), "INVALID: 0 differ, 1 missing from data.tar (first: usr/bin/gone)");
     }
 }

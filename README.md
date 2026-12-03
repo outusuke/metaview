@@ -15,8 +15,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **MSIX / APPX** | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |
 | **Python wheel** | metadata, tags, native extensions, RECORD hash verification |
 | **AAB** | modules, archive contents, signing |
-| **.deb** | control fields, dependency lists, maintainer scripts, full file list |
-| **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list |
+| **.deb** | control fields, dependency lists, maintainer scripts, full file list, md5sums check |
+| **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list, header/payload digest checks, PGP key ID |
 | **SquashFS / snap** | version, compression, inode count, created time |
 | **JAR / ZIP** | manifest (Main-Class, JDK…), v1 signature verification (RSA, ECDSA), signer certificate, compression ratio, entries |
 | **Java .class / Android .dex / scripts** | Java target version, DEX counts & method-limit use, shebang |
