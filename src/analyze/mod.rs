@@ -5,6 +5,7 @@ mod audio;
 mod authenticode;
 mod axml;
 mod bundles;
+mod certfile;
 mod certs;
 mod docs;
 mod fonts;
@@ -16,7 +17,9 @@ mod packages;
 mod pdf;
 mod pe;
 mod plist;
+mod sqlite;
 mod video;
+mod winmsi;
 
 use crate::model::*;
 use md5::Md5;
@@ -28,14 +31,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Cert, Sqlite, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => "TrueType / OpenType font", Kind::Epub => "EPUB e-book", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => "TrueType / OpenType font", Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -98,6 +101,9 @@ fn detect(d: &[u8]) -> Kind {
     if video::is_matroska(d) || (video::is_iso_bmff(d) && video::has_video_track(d)) { return Kind::Video; }
     if audio::sniff(d).is_some() { return Kind::Audio; }
     if fonts::sniff(d) { return Kind::Font; }
+    if sqlite::sniff(d) { return Kind::Sqlite; }
+    if winmsi::sniff(d) { return Kind::Msi; }
+    if certfile::sniff(d) { return Kind::Cert; }
     if d[..d.len().min(1024)].windows(5).any(|w| w == b"%PDF-") { return Kind::Pdf; }
     Kind::Unknown
 }
@@ -190,6 +196,9 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::Epub => docs::epub(&data)?,
             Kind::Video => if video::is_matroska(&data) { video::matroska(&data)? } else { video::mp4(&data)? },
             Kind::Font => fonts::parse(&data)?,
+            Kind::Msi => winmsi::parse(&data)?,
+            Kind::Cert => certfile::parse(&data)?,
+            Kind::Sqlite => sqlite::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
             Kind::Vsix => docs::vsix(&data)?,
             Kind::Crx => docs::crx(&data)?,
@@ -251,6 +260,10 @@ mod tests {
         assert!(detect(include_bytes!("testdata/vid_test.mp4")) == Kind::Video);
         assert!(detect(include_bytes!("testdata/vid_test.mkv")) == Kind::Video);
         assert!(detect(include_bytes!("testdata/vid_test.webm")) == Kind::Video);
+        assert!(detect(include_bytes!("testdata/inst_test.msi")) == Kind::Msi);
+        assert!(detect(include_bytes!("testdata/cert_bundle.pem")) == Kind::Cert);
+        assert!(detect(include_bytes!("testdata/cert_test.der")) == Kind::Cert);
+        assert!(detect(include_bytes!("testdata/db_test.sqlite")) == Kind::Sqlite);
         assert!(detect(include_bytes!("testdata/font_test.ttf")) == Kind::Font);
         assert!(detect(include_bytes!("testdata/font_test.otf")) == Kind::Font);
         assert!(detect(include_bytes!("testdata/pkg.nupkg")) == Kind::Nupkg);

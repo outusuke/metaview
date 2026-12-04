@@ -18,6 +18,9 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **.nupkg / .vsix** | id, version, authors, license, dependencies, target frameworks / install targets, signature presence |
 | **Chrome .crx** | extension ID, manifest, permissions, CRX2 (RSA-SHA1) and CRX3 (RSA-SHA256) signature verification |
 | **EPUB** | title, author, publisher, language, identifier, dates, manifest/spine size, scripted content, DRM / signature presence |
+| **MSI** | summary info, product name / version / manufacturer / codes, file and component counts, custom actions |
+| **X.509 certificates / PEM** (.pem .crt .cer .der) | subject, issuer, validity, algorithms and key size, CA flag, alternative names, fingerprints, private-key presence |
+| **SQLite** | page size, encoding, journal mode, user version, application ID, writing SQLite version |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
@@ -73,7 +76,7 @@ Then:
 
 ## Not covered
 
-Flatpak single-file bundles, MSI, and APK resource decoding (app label and icon).
+Flatpak single-file bundles and APK resource decoding (app label and icon).
 
 ## License
 
