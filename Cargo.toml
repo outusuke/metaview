@@ -23,6 +23,10 @@ ring = "0.17"
 p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 roxmltree = "0.20"
 serde_json = "1"
+lofty = { version = "0.22", default-features = false }
+kamadak-exif = { version = "0.6.2", default-features = false }
+imagesize = "0.13"
+lopdf = { version = "0.36", default-features = false }
 
 [profile.release]
 lto = true

@@ -6,13 +6,13 @@ use sha2::{Digest, Sha256};
 use std::io::{Cursor, Read};
 use zip::ZipArchive;
 
-type Zip<'a> = ZipArchive<Cursor<&'a [u8]>>;
+pub(super) type Zip<'a> = ZipArchive<Cursor<&'a [u8]>>;
 
-fn open(d: &[u8]) -> Result<Zip<'_>, String> {
+pub(super) fn open(d: &[u8]) -> Result<Zip<'_>, String> {
     ZipArchive::new(Cursor::new(d)).map_err(|e| e.to_string())
 }
 
-fn read(z: &mut Zip, name: &str, limit: u64) -> Option<Vec<u8>> {
+pub(super) fn read(z: &mut Zip, name: &str, limit: u64) -> Option<Vec<u8>> {
     let f = z.by_name(name).ok()?;
     if f.size() > limit { return None; }
     let mut v = Vec::new();

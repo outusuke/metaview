@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256, Sha384, Sha512};
 use std::io::{self, Cursor, Read, Write};
 
 // ------------------------------------------------------------------ deb
-const MAX_UNPACKED: usize = 512 << 20;
+pub(super) const MAX_UNPACKED: usize = 512 << 20;
 
 struct Capped {
     buf: Vec<u8>,
@@ -27,7 +27,7 @@ impl Write for Capped {
     fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
 
-fn decompress(name: &str, body: &[u8], limit: usize) -> Result<Vec<u8>, String> {
+pub(super) fn decompress(name: &str, body: &[u8], limit: usize) -> Result<Vec<u8>, String> {
     let mut out = Capped { buf: Vec::new(), limit, hit: false };
     let r = if name.ends_with(".gz") {
         io::copy(&mut flate2::read::GzDecoder::new(body), &mut out).map(drop).map_err(|e| e.to_string())

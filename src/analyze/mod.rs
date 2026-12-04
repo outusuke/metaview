@@ -1,13 +1,18 @@
 mod apk;
 mod apksig;
+mod archives;
+mod audio;
 mod authenticode;
 mod axml;
 mod bundles;
 mod certs;
+mod docs;
+mod images;
 mod elf;
 mod jarsig;
 mod macho;
 mod packages;
+mod pdf;
 mod pe;
 mod plist;
 
@@ -21,25 +26,38 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Wheel, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
+        Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
         Kind::Deb => "Debian package (.deb)", Kind::Rpm => "RPM package", Kind::SquashFs => "SquashFS image (snap)",
         Kind::JavaClass => "Java class file", Kind::Dex => "Android DEX", Kind::Script => "Script (shebang)", Kind::Unknown => "Other / unknown",
     }
 }
 
+fn audio_label(d: &[u8]) -> &'static str { audio::sniff(d).map_or("Audio", audio::label) }
+fn image_label(d: &[u8]) -> &'static str { images::sniff(d).map_or("Image", images::label) }
+
 fn detect(d: &[u8]) -> Kind {
     if d.starts_with(b"\x7fELF") { return Kind::Elf; }
     if d.starts_with(b"MZ") { return Kind::Pe; }
     if d.starts_with(b"!<arch>\n") && d.windows(13).take(200).any(|w| w == b"debian-binary") { return Kind::Deb; }
     if d.starts_with(&[0xed, 0xab, 0xee, 0xdb]) { return Kind::Rpm; }
+    if d.starts_with(b"Cr24") { return Kind::Crx; }
+    if images::sniff(d).is_some() { return Kind::Image; }
+    if d.starts_with(&[0x1f, 0x8b, 0x08]) { return Kind::Gzip; }
+    if d.starts_with(&[0xfd, b'7', b'z', b'X', b'Z', 0]) { return Kind::Xz; }
+    if d.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) { return Kind::Zstd; }
+    if d.starts_with(&[b'7', b'z', 0xbc, 0xaf, 0x27, 0x1c]) { return Kind::SevenZ; }
+    if d.starts_with(b"Rar!\x1a\x07") { return Kind::Rar; }
+    if d.get(0x8001..0x8006) == Some(b"CD001") { return Kind::Iso; }
     if d.starts_with(b"hsqs") { return Kind::SquashFs; }
     if d.starts_with(b"dex\n") { return Kind::Dex; }
     if d.starts_with(b"#!") { return Kind::Script; }
@@ -48,7 +66,13 @@ fn detect(d: &[u8]) -> Kind {
     }
     if [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe], [0xcf, 0xfa, 0xed, 0xfe]].iter().any(|m| d.starts_with(m)) { return Kind::MachO; }
     if d.starts_with(b"PK\x03\x04") || d.starts_with(b"PK\x05\x06") {
-        if let Ok(z) = zip::ZipArchive::new(std::io::Cursor::new(d)) {
+        if let Ok(mut z) = zip::ZipArchive::new(std::io::Cursor::new(d)) {
+            let odf = z.by_name("mimetype").ok().map_or(false, |f| {
+                let mut m = Vec::new();
+                std::io::Read::read_to_end(&mut std::io::Read::take(f, 128), &mut m).ok();
+                m.starts_with(b"application/vnd.oasis.opendocument.")
+            });
+            if odf { return Kind::Odf; }
             let has = |n: &str| z.file_names().any(|f| f == n);
             if has("AndroidManifest.xml") { return Kind::Apk; }
             if has("BundleConfig.pb") { return Kind::Aab; }
@@ -58,10 +82,18 @@ fn detect(d: &[u8]) -> Kind {
             if has("AppxManifest.xml") { return Kind::Msix; }
             if has("toc.pb") || (has("manifest.json") && any(&|n| n.ends_with(".apk"))) { return Kind::SplitBundle; }
             if any(&|n| n.ends_with(".dist-info/WHEEL")) { return Kind::Wheel; }
+            if has("extension.vsixmanifest") { return Kind::Vsix; }
+            if any(&|n| !n.contains('/') && n.ends_with(".nuspec")) { return Kind::Nupkg; }
+            if has("word/document.xml") { return Kind::Docx; }
+            if has("xl/workbook.xml") || has("xl/workbook.bin") { return Kind::Xlsx; }
+            if has("ppt/presentation.xml") { return Kind::Pptx; }
             if has("META-INF/MANIFEST.MF") { return Kind::Jar; }
         }
         return Kind::Zip;
     }
+    if archives::is_tar(d) { return Kind::Tar; }
+    if audio::sniff(d).is_some() { return Kind::Audio; }
+    if d[..d.len().min(1024)].windows(5).any(|w| w == b"%PDF-") { return Kind::Pdf; }
     Kind::Unknown
 }
 
@@ -137,7 +169,22 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::SplitBundle => bundles::split_bundle(&data)?,
             Kind::Msix => bundles::msix(&data)?,
             Kind::MsixBundle => bundles::msix_bundle(&data)?,
+            Kind::Pdf => pdf::parse(&data)?,
+            Kind::Tar => archives::tar(&data)?,
+            Kind::Audio => audio::parse(&data)?,
+            Kind::Gzip => archives::compressed(&data, "gz", &|r| label(detect(r), r))?,
+            Kind::Xz => archives::compressed(&data, "xz", &|r| label(detect(r), r))?,
+            Kind::Zstd => archives::compressed(&data, "zst", &|r| label(detect(r), r))?,
+            Kind::SevenZ => archives::sevenz(&data)?,
+            Kind::Rar => archives::rar(&data)?,
+            Kind::Iso => archives::iso(&data)?,
+            Kind::Image => images::parse(&data)?,
             Kind::Wheel => bundles::wheel(&data)?,
+            Kind::Docx | Kind::Xlsx | Kind::Pptx => docs::ooxml(&data)?,
+            Kind::Odf => docs::odf(&data)?,
+            Kind::Nupkg => docs::nupkg(&data)?,
+            Kind::Vsix => docs::vsix(&data)?,
+            Kind::Crx => docs::crx(&data)?,
             Kind::Jar | Kind::Zip => packages::zip_generic(&data)?,
             Kind::Deb => packages::deb(&data)?,
             Kind::Rpm => packages::rpm(&data)?,
@@ -182,6 +229,38 @@ mod tests {
         assert!(detect(b"#!/bin/sh\n") == Kind::Script);
         assert!(detect(b"dex\n035\0") == Kind::Dex);
         assert!(detect(b"plain text") == Kind::Unknown);
+        let noise: Vec<u8> = (0..3000u32).map(|x| (x.wrapping_mul(2654435761) >> 24) as u8).collect();
+        assert!(detect(&noise) == Kind::Unknown);
+    }
+
+    #[test]
+    fn detects_zip_derived_formats() {
+        assert!(detect(include_bytes!("testdata/doc.docx")) == Kind::Docx);
+        assert!(detect(include_bytes!("testdata/book.xlsx")) == Kind::Xlsx);
+        assert!(detect(include_bytes!("testdata/deck.pptx")) == Kind::Pptx);
+        assert!(detect(include_bytes!("testdata/doc.odt")) == Kind::Odf);
+        assert!(detect(include_bytes!("testdata/pkg.nupkg")) == Kind::Nupkg);
+        assert!(detect(include_bytes!("testdata/ext.vsix")) == Kind::Vsix);
+        assert!(detect(include_bytes!("testdata/ext3.crx")) == Kind::Crx);
+        assert!(detect(include_bytes!("testdata/pdf_plain.pdf")) == Kind::Pdf);
+        assert!(detect(include_bytes!("testdata/arc_plain.tar")) == Kind::Tar);
+        assert!(detect(include_bytes!("testdata/arc_named.tar.gz")) == Kind::Gzip);
+        assert!(detect(include_bytes!("testdata/arc_plain.tar.xz")) == Kind::Xz);
+        assert!(detect(include_bytes!("testdata/arc_plain.tar.zst")) == Kind::Zstd);
+        assert!(detect(include_bytes!("testdata/arc_enc.7z")) == Kind::SevenZ);
+        assert!(detect(include_bytes!("testdata/arc_v5.rar")) == Kind::Rar);
+        assert!(detect(include_bytes!("testdata/arc_plain.iso")) == Kind::Iso);
+        assert!(detect(include_bytes!("testdata/au_cbr.mp3")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_tags23.mp3")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_tags.flac")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_vorbis.ogg")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_info.wav")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_tags.m4a")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/au_tags.aiff")) == Kind::Audio);
+        assert!(detect(include_bytes!("testdata/img_photo.jpg")) == Kind::Image);
+        assert!(detect(include_bytes!("testdata/img_photo.png")) == Kind::Image);
+        assert!(detect(include_bytes!("testdata/img_anim.gif")) == Kind::Image);
+        assert!(detect(include_bytes!("testdata/img_photo.webp")) == Kind::Image);
     }
 
     #[test]
