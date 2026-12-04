@@ -1,4 +1,4 @@
-//! Zip-derived document/package formats: OOXML, OpenDocument, NuGet, VSIX, Chrome CRX.
+//! Zip-derived document/package formats: OOXML, OpenDocument, EPUB, NuGet, VSIX, Chrome CRX.
 use super::bundles::{open, read, Zip};
 use super::certs;
 use crate::model::*;
@@ -88,6 +88,27 @@ pub fn ooxml(d: &[u8]) -> Result<Vec<Section>, String> {
     ext.dedup();
     sec.list("External relationships", ext);
     Ok(vec![s, sec])
+}
+
+pub fn epub(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut z = open(d)?;
+    let container = xml(&mut z, "META-INF/container.xml").ok_or("missing META-INF/container.xml")?;
+    let path = Document::parse(&container).ok().and_then(|c| local(c.root_element(), "rootfile").and_then(|r| r.attribute("full-path").map(String::from))).ok_or("no rootfile in container.xml")?;
+    let opf = xml(&mut z, &path).ok_or("package document not found")?;
+    let doc = Document::parse(&opf).map_err(|e| e.to_string())?;
+    let r = doc.root_element();
+    let mut s = Section::new("EPUB");
+    s.kv("EPUB version", r.attribute("version").unwrap_or("?"));
+    for (tag, label) in [("title", "Title"), ("creator", "Author"), ("publisher", "Publisher"), ("language", "Language"), ("identifier", "Identifier"), ("date", "Published"), ("rights", "Rights"), ("subject", "Subject"), ("description", "Description")] {
+        if let Some(v) = ltext(r, tag) { s.kv(label, v.chars().take(300).collect::<String>()); }
+    }
+    if let Some(m) = r.descendants().find(|n| n.attribute("property") == Some("dcterms:modified")).and_then(|n| n.text()) { s.kv("Modified", m.trim()); }
+    s.kv("Manifest items", r.descendants().filter(|n| n.tag_name().name() == "item").count());
+    s.kv("Spine items", r.descendants().filter(|n| n.tag_name().name() == "itemref").count());
+    s.kv("Scripted content", yn(r.descendants().any(|n| n.attribute("properties").map_or(false, |p| p.split_whitespace().any(|x| x == "scripted")))));
+    s.kv("Encrypted resources (DRM / font obfuscation)", yn(z.file_names().any(|n| n == "META-INF/encryption.xml")));
+    s.kv("Digital signature", if z.file_names().any(|n| n == "META-INF/signatures.xml") { "present (not verified)" } else { "none" });
+    Ok(vec![s])
 }
 
 pub fn odf(d: &[u8]) -> Result<Vec<Section>, String> {
@@ -393,5 +414,18 @@ mod tests {
     fn truncated_crx_never_panics() {
         let f = include_bytes!("testdata/ext3.crx");
         for cut in 0..f.len() { let _ = crx(&f[..cut]); }
+    }
+}
+
+#[cfg(test)]
+mod epub_tests {
+    use super::*;
+
+    #[test]
+    fn epub_metadata() {
+        let s = epub(include_bytes!("testdata/book.epub")).unwrap();
+        let t = |k: &str| match s[0].rows.iter().find(|(x, _)| x == k) { Some((_, Value::Text(t))) => t.clone(), o => panic!("{k}: {o:?}") };
+        assert_eq!((t("Title").as_str(), t("Author").as_str(), t("Language").as_str()), ("Sinusoids", "Ada Lovelace", "pt-BR"));
+        assert_eq!((t("Spine items").as_str(), t("Scripted content").as_str(), t("EPUB version").as_str()), ("2", "yes", "3.0"));
     }
 }

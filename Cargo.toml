@@ -27,6 +27,9 @@ lofty = { version = "0.22", default-features = false }
 kamadak-exif = { version = "0.6.2", default-features = false }
 imagesize = "0.13"
 lopdf = { version = "0.36", default-features = false }
+ttf-parser = { version = "0.25", default-features = false, features = ["std", "variable-fonts"] }
+mp4 = "0.14"
+matroska-demuxer = "0.8"
 
 [profile.release]
 lto = true

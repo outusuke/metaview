@@ -17,12 +17,15 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Office (docx/xlsx/pptx) / OpenDocument** | author, dates, revision, application, hidden sheets, macros, ActiveX, embedded objects, external relationships, signature presence |
 | **.nupkg / .vsix** | id, version, authors, license, dependencies, target frameworks / install targets, signature presence |
 | **Chrome .crx** | extension ID, manifest, permissions, CRX2 (RSA-SHA1) and CRX3 (RSA-SHA256) signature verification |
+| **EPUB** | title, author, publisher, language, identifier, dates, manifest/spine size, scripted content, DRM / signature presence |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
 | **ISO 9660** | volume label, publisher, dates, Joliet, El Torito boot platforms, file list |
 | **MP3 / FLAC / Ogg (Vorbis, Opus, Speex) / WAV / AIFF / M4A / AAC / APE / Musepack / WavPack** | tags (ID3, Vorbis comments, RIFF INFO, MP4, APE), cover art, duration, bitrate, sample rate, channels |
+| **MP4 / MOV / MKV / WebM** | brands or document type, duration, tracks (codec, resolution, frame rate, bitrate, channels, language), title |
+| **TTF / OTF / TTC fonts** | family, style, version, designer, copyright, license, outline type, glyph count, weight, embedding permissions, variation axes |
 | **AAB** | modules, archive contents, signing |
 | **.deb** | control fields, dependency lists, maintainer scripts, full file list, md5sums check |
 | **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list, header/payload digest checks, PGP key ID |

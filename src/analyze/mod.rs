@@ -7,6 +7,7 @@ mod axml;
 mod bundles;
 mod certs;
 mod docs;
+mod fonts;
 mod images;
 mod elf;
 mod jarsig;
@@ -15,6 +16,7 @@ mod packages;
 mod pdf;
 mod pe;
 mod plist;
+mod video;
 
 use crate::model::*;
 use md5::Md5;
@@ -26,14 +28,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => "TrueType / OpenType font", Kind::Epub => "EPUB e-book", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -67,12 +69,13 @@ fn detect(d: &[u8]) -> Kind {
     if [[0xfe, 0xed, 0xfa, 0xce], [0xfe, 0xed, 0xfa, 0xcf], [0xce, 0xfa, 0xed, 0xfe], [0xcf, 0xfa, 0xed, 0xfe]].iter().any(|m| d.starts_with(m)) { return Kind::MachO; }
     if d.starts_with(b"PK\x03\x04") || d.starts_with(b"PK\x05\x06") {
         if let Ok(mut z) = zip::ZipArchive::new(std::io::Cursor::new(d)) {
-            let odf = z.by_name("mimetype").ok().map_or(false, |f| {
+            let mime = z.by_name("mimetype").ok().map(|f| {
                 let mut m = Vec::new();
                 std::io::Read::read_to_end(&mut std::io::Read::take(f, 128), &mut m).ok();
-                m.starts_with(b"application/vnd.oasis.opendocument.")
-            });
-            if odf { return Kind::Odf; }
+                m
+            }).unwrap_or_default();
+            if mime.starts_with(b"application/vnd.oasis.opendocument.") { return Kind::Odf; }
+            if mime == b"application/epub+zip" { return Kind::Epub; }
             let has = |n: &str| z.file_names().any(|f| f == n);
             if has("AndroidManifest.xml") { return Kind::Apk; }
             if has("BundleConfig.pb") { return Kind::Aab; }
@@ -92,7 +95,9 @@ fn detect(d: &[u8]) -> Kind {
         return Kind::Zip;
     }
     if archives::is_tar(d) { return Kind::Tar; }
+    if video::is_matroska(d) || (video::is_iso_bmff(d) && video::has_video_track(d)) { return Kind::Video; }
     if audio::sniff(d).is_some() { return Kind::Audio; }
+    if fonts::sniff(d) { return Kind::Font; }
     if d[..d.len().min(1024)].windows(5).any(|w| w == b"%PDF-") { return Kind::Pdf; }
     Kind::Unknown
 }
@@ -182,6 +187,9 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::Wheel => bundles::wheel(&data)?,
             Kind::Docx | Kind::Xlsx | Kind::Pptx => docs::ooxml(&data)?,
             Kind::Odf => docs::odf(&data)?,
+            Kind::Epub => docs::epub(&data)?,
+            Kind::Video => if video::is_matroska(&data) { video::matroska(&data)? } else { video::mp4(&data)? },
+            Kind::Font => fonts::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
             Kind::Vsix => docs::vsix(&data)?,
             Kind::Crx => docs::crx(&data)?,
@@ -239,6 +247,12 @@ mod tests {
         assert!(detect(include_bytes!("testdata/book.xlsx")) == Kind::Xlsx);
         assert!(detect(include_bytes!("testdata/deck.pptx")) == Kind::Pptx);
         assert!(detect(include_bytes!("testdata/doc.odt")) == Kind::Odf);
+        assert!(detect(include_bytes!("testdata/book.epub")) == Kind::Epub);
+        assert!(detect(include_bytes!("testdata/vid_test.mp4")) == Kind::Video);
+        assert!(detect(include_bytes!("testdata/vid_test.mkv")) == Kind::Video);
+        assert!(detect(include_bytes!("testdata/vid_test.webm")) == Kind::Video);
+        assert!(detect(include_bytes!("testdata/font_test.ttf")) == Kind::Font);
+        assert!(detect(include_bytes!("testdata/font_test.otf")) == Kind::Font);
         assert!(detect(include_bytes!("testdata/pkg.nupkg")) == Kind::Nupkg);
         assert!(detect(include_bytes!("testdata/ext.vsix")) == Kind::Vsix);
         assert!(detect(include_bytes!("testdata/ext3.crx")) == Kind::Crx);
