@@ -15,6 +15,7 @@ mod images;
 mod elf;
 mod jarsig;
 mod macho;
+mod lnk;
 mod ole;
 mod packages;
 mod pdf;
@@ -38,14 +39,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => "TrueType / OpenType font", Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -112,6 +113,7 @@ fn detect(d: &[u8]) -> Kind {
     if fonts::sniff(d) { return Kind::Font; }
     if sqlite::sniff(d) { return Kind::Sqlite; }
     if winmsi::sniff(d) { return Kind::Msi; }
+    if lnk::sniff(d) { return Kind::Lnk; }
     if xar::sniff(d) { return Kind::Xar; }
     if dmg::sniff(d) { return Kind::Dmg; }
     if cabfile::sniff(d) { return Kind::Cab; }
@@ -223,6 +225,7 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::WebExt => docs::webext(&data)?,
             Kind::Xar => xar::parse(&data)?,
             Kind::Dmg => dmg::parse(&data)?,
+            Kind::Lnk => lnk::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
             Kind::Vsix => docs::vsix(&data)?,
             Kind::Crx => docs::crx(&data)?,
@@ -293,6 +296,9 @@ mod tests {
         assert!(detect(include_bytes!("testdata/ext_test.xpi")) == Kind::WebExt);
         assert!(detect(include_bytes!("testdata/pkg_test.pkg")) == Kind::Xar);
         assert!(detect(include_bytes!("testdata/disk_test.dmg")) == Kind::Dmg);
+        assert!(detect(include_bytes!("testdata/link_test.lnk")) == Kind::Lnk);
+        assert!(detect(include_bytes!("testdata/font_test.woff")) == Kind::Font);
+        assert!(detect(include_bytes!("testdata/font_test.woff2")) == Kind::Font);
         assert!(detect(include_bytes!("testdata/mod_test.wasm")) == Kind::Wasm);
         assert!(detect(include_bytes!("testdata/img_test.bmp")) == Kind::Image);
         assert!(detect(include_bytes!("testdata/img_test.ico")) == Kind::Image);
