@@ -26,6 +26,9 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **SVG** | size, title, description, script / event-handler / foreignObject / external-reference counts |
 | **Microsoft Cabinet (.cab)** | cabinet set, folders, compression, file list with dates, path-traversal / absolute names |
 | **WebAssembly** | validity, core module or component, imports (WASI use), exports, memories, producers, custom sections |
+| **Browser extensions (.xpi, unpacked-zip WebExtensions)** | name, version, add-on ID, permissions, host access, content scripts, background type, signature presence |
+| **macOS .pkg (XAR)** | product / component type, package IDs and versions, install location, install scripts, payload, signature presence (not verified) |
+| **Apple .dmg** | UDIF version and flags, uncompressed size, partition names, encrypted images identified |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |

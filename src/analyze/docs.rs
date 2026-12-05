@@ -1,4 +1,4 @@
-//! Zip-derived document/package formats: OOXML, OpenDocument, EPUB, NuGet, VSIX, Chrome CRX.
+//! Zip-derived document/package formats: OOXML, OpenDocument, EPUB, NuGet, VSIX, WebExtension (.xpi), Chrome CRX.
 use super::bundles::{open, read, Zip};
 use super::certs;
 use crate::model::*;
@@ -88,6 +88,51 @@ pub fn ooxml(d: &[u8]) -> Result<Vec<Section>, String> {
     ext.dedup();
     sec.list("External relationships", ext);
     Ok(vec![s, sec])
+}
+
+pub fn webext_manifest(z: &mut Zip) -> Option<Json> {
+    let b = read(z, "manifest.json", 4 << 20)?;
+    let j: Json = serde_json::from_slice(b.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(&b)).ok()?;
+    (j.get("manifest_version").is_some() && j.get("name").is_some()).then_some(j)
+}
+
+fn strings_of(j: Option<&Json>) -> Vec<String> {
+    j.and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.chars().take(200).collect())).collect()).unwrap_or_default()
+}
+
+pub fn webext(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut z = open(d)?;
+    let j = webext_manifest(&mut z).ok_or("no WebExtension manifest.json")?;
+    let names: Vec<String> = z.file_names().map(String::from).collect();
+    let mut s = Section::new("WebExtension");
+    for (k, label) in [("name", "Name"), ("version", "Version"), ("description", "Description"), ("author", "Author"), ("homepage_url", "Homepage"), ("default_locale", "Default locale"), ("minimum_chrome_version", "Minimum Chrome"), ("update_url", "Update URL")] {
+        if let Some(v) = j.get(k).and_then(|v| v.as_str()) { s.kv(label, v.chars().take(300).collect::<String>()); }
+    }
+    s.kv("Manifest version", j["manifest_version"].to_string());
+    if let Some(g) = j.pointer("/browser_specific_settings/gecko").or_else(|| j.pointer("/applications/gecko")) {
+        if let Some(id) = g.get("id").and_then(|v| v.as_str()) { s.kv("Gecko add-on ID", id); }
+        if let Some(v) = g.get("strict_min_version").and_then(|v| v.as_str()) { s.kv("Firefox minimum", v); }
+    }
+    s.kv("Embedded public key", yn(j.get("key").is_some()));
+    let perms = strings_of(j.get("permissions"));
+    let mut hosts = strings_of(j.get("host_permissions"));
+    hosts.extend(strings_of(j.get("optional_host_permissions")));
+    let mut scripts = Vec::new();
+    if let Some(cs) = j.get("content_scripts").and_then(|v| v.as_array()) { for c in cs { scripts.extend(strings_of(c.get("matches"))) } }
+    let broad = |p: &String| matches!(p.as_str(), "<all_urls>" | "*://*/*" | "http://*/*" | "https://*/*" | "*://*/") ;
+    s.kv("Broad host access", yn(perms.iter().chain(&hosts).chain(&scripts).any(broad)));
+    s.list("Permissions", perms);
+    s.list("Host permissions", hosts);
+    s.list("Content script matches", scripts);
+    if let Some(b) = j.get("background") {
+        s.kv("Background", if b.get("service_worker").is_some() { "service worker" } else if b.get("scripts").is_some() { "scripts" } else { "page" });
+    }
+    if let Some(csp) = j.get("content_security_policy") { s.kv("Content security policy", csp.to_string().chars().take(300).collect::<String>()); }
+    let mut ar = Section::new("Archive");
+    ar.kv("Entries", names.len());
+    let sig = names.iter().any(|n| n.eq_ignore_ascii_case("META-INF/mozilla.rsa") || n.eq_ignore_ascii_case("META-INF/cose.sig"));
+    ar.kv("Mozilla signature", if sig { "present (not verified)" } else { "unsigned" });
+    Ok(vec![s, ar])
 }
 
 pub fn epub(d: &[u8]) -> Result<Vec<Section>, String> {
@@ -427,5 +472,24 @@ mod epub_tests {
         let t = |k: &str| match s[0].rows.iter().find(|(x, _)| x == k) { Some((_, Value::Text(t))) => t.clone(), o => panic!("{k}: {o:?}") };
         assert_eq!((t("Title").as_str(), t("Author").as_str(), t("Language").as_str()), ("Sinusoids", "Ada Lovelace", "pt-BR"));
         assert_eq!((t("Spine items").as_str(), t("Scripted content").as_str(), t("EPUB version").as_str()), ("2", "yes", "3.0"));
+    }
+}
+
+#[cfg(test)]
+mod webext_tests {
+    use super::*;
+
+    #[test]
+    fn firefox_extension_manifest() {
+        let s = webext(include_bytes!("testdata/ext_test.xpi")).unwrap();
+        let t = |k: &str| match s[0].rows.iter().find(|(x, _)| x == k) { Some((_, Value::Text(t))) => t.clone(), o => panic!("{k}: {o:?}") };
+        assert_eq!((t("Name").as_str(), t("Version").as_str(), t("Gecko add-on ID").as_str()), ("Test Add-on", "1.2.3", "test@metaview.example"));
+        assert_eq!((t("Broad host access").as_str(), t("Manifest version").as_str()), ("yes", "2"));
+        assert!(matches!(s[1].rows.iter().find(|(k, _)| k == "Mozilla signature"), Some((_, Value::Text(t))) if t.starts_with("present")));
+    }
+
+    #[test]
+    fn non_extension_zip_is_rejected() {
+        assert!(webext(include_bytes!("testdata/doc.odt")).is_err());
     }
 }
