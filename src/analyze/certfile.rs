@@ -8,7 +8,7 @@ use x509_parser::public_key::PublicKey;
 
 pub fn sniff(d: &[u8]) -> bool {
     let t = d.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(0);
-    d[t..].starts_with(b"-----BEGIN ") || (d.first() == Some(&0x30) && X509Certificate::from_der(d).map_or(false, |(rest, _)| rest.is_empty()))
+    d[t..].starts_with(b"-----BEGIN ") || (d.first() == Some(&0x30) && X509Certificate::from_der(d).is_ok_and(|(rest, _)| rest.is_empty()))
 }
 
 fn alg(oid: &str) -> String {

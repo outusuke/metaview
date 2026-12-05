@@ -27,7 +27,7 @@ fn walk(n: Node, prefix: &str, out: &mut Vec<Entry>) {
             dir: child(f, "type").and_then(|t| t.text()) == Some("directory"),
             offset: data.map_or(0, |x| num(x, "offset")),
             len: data.map_or(0, |x| num(x, "length")),
-            gzip: data.and_then(|x| child(x, "encoding")).and_then(|e| e.attribute("style")).map_or(false, |s| s.ends_with("gzip")),
+            gzip: data.and_then(|x| child(x, "encoding")).and_then(|e| e.attribute("style")).is_some_and(|s| s.ends_with("gzip")),
             path: path.clone(),
         });
         walk(f, &path, out);
@@ -79,7 +79,7 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     s.kv("Signed", match certs { Some(n) => format!("yes, {n} certificate(s) (not verified)"), None => "no".into() });
     s.kv("Entries", es.len());
     let any = |f: &dyn Fn(&str) -> bool| es.iter().any(|e| f(&e.path));
-    s.kv("Install scripts", yn(any(&|p| p.rsplit('/').next().map_or(false, |n| n == "Scripts" || n.starts_with("preinstall") || n.starts_with("postinstall")))));
+    s.kv("Install scripts", yn(any(&|p| p.rsplit('/').next().is_some_and(|n| n == "Scripts" || n.starts_with("preinstall") || n.starts_with("postinstall")))));
     s.kv("Payload", yn(any(&|p| p.rsplit('/').next() == Some("Payload"))));
     let mut out = vec![s];
 

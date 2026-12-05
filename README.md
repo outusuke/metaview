@@ -77,6 +77,8 @@ Arch:
 
     sudo pacman -S base-devel gtk4 libadwaita rust
 
+Building needs Rust 1.89 or newer; on older distro toolchains use [rustup](https://rustup.rs).
+
 Then:
 
     cargo build --release

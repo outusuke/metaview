@@ -150,7 +150,7 @@ pub fn epub(d: &[u8]) -> Result<Vec<Section>, String> {
     if let Some(m) = r.descendants().find(|n| n.attribute("property") == Some("dcterms:modified")).and_then(|n| n.text()) { s.kv("Modified", m.trim()); }
     s.kv("Manifest items", r.descendants().filter(|n| n.tag_name().name() == "item").count());
     s.kv("Spine items", r.descendants().filter(|n| n.tag_name().name() == "itemref").count());
-    s.kv("Scripted content", yn(r.descendants().any(|n| n.attribute("properties").map_or(false, |p| p.split_whitespace().any(|x| x == "scripted")))));
+    s.kv("Scripted content", yn(r.descendants().any(|n| n.attribute("properties").is_some_and(|p| p.split_whitespace().any(|x| x == "scripted")))));
     s.kv("Encrypted resources (DRM / font obfuscation)", yn(z.file_names().any(|n| n == "META-INF/encryption.xml")));
     s.kv("Digital signature", if z.file_names().any(|n| n == "META-INF/signatures.xml") { "present (not verified)" } else { "none" });
     Ok(vec![s])

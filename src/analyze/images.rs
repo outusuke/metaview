@@ -12,7 +12,7 @@ pub fn sniff(d: &[u8]) -> Option<ImageType> {
         ImageType::Png | ImageType::Jpeg | ImageType::Gif | ImageType::Webp | ImageType::Tiff => Some(t),
         // M4A/MP4 also start with "ftyp"; only image brands count.
         ImageType::Bmp => (d.get(6..10) == Some(&[0; 4]) && matches!(le32(d, 14), Some(12 | 40 | 52 | 56 | 64 | 108 | 124))).then_some(t),
-        ImageType::Ico => (d.starts_with(&[0, 0, 1, 0]) && le16(d, 4).map_or(false, |n| (1..=256).contains(&n)) && matches!(d.get(9), Some(0))).then_some(t),
+        ImageType::Ico => (d.starts_with(&[0, 0, 1, 0]) && le16(d, 4).is_some_and(|n| (1..=256).contains(&n)) && matches!(d.get(9), Some(0))).then_some(t),
         ImageType::Psd => d.starts_with(b"8BPS").then_some(t),
         ImageType::Heif(_) => matches!(d.get(8..12), Some(b"heic" | b"heix" | b"hevc" | b"hevx" | b"avif" | b"avis" | b"mif1" | b"msf1")).then_some(t),
         _ => None,

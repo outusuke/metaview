@@ -4,7 +4,7 @@ use serde_bencode::value::Value as B;
 use sha1::{Digest, Sha1};
 
 pub fn sniff(d: &[u8]) -> bool {
-    d.first() == Some(&b'd') && d[..d.len().min(8192)].windows(6).any(|w| w == b"4:info") && serde_bencode::from_bytes::<B>(d).map_or(false, |v| matches!(&v, B::Dict(m) if m.contains_key(&b"info"[..])))
+    d.first() == Some(&b'd') && d[..d.len().min(8192)].windows(6).any(|w| w == b"4:info") && serde_bencode::from_bytes::<B>(d).is_ok_and(|v| matches!(&v, B::Dict(m) if m.contains_key(&b"info"[..])))
 }
 
 fn text(v: Option<&B>) -> Option<String> {

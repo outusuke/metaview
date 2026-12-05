@@ -9,7 +9,7 @@ pub fn is_matroska(d: &[u8]) -> bool { d.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) 
 pub fn is_iso_bmff(d: &[u8]) -> bool { d.get(4..8) == Some(b"ftyp") }
 
 pub fn has_video_track(d: &[u8]) -> bool {
-    Mp4Reader::read_header(Cursor::new(d), d.len() as u64).map_or(false, |m| m.tracks().values().any(|t| matches!(t.track_type(), Ok(TrackType::Video))))
+    Mp4Reader::read_header(Cursor::new(d), d.len() as u64).is_ok_and(|m| m.tracks().values().any(|t| matches!(t.track_type(), Ok(TrackType::Video))))
 }
 
 fn secs(s: f64) -> String { format!("{}:{:06.3}", (s / 60.0) as u64, s % 60.0) }
