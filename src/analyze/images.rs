@@ -1,14 +1,19 @@
-//! PNG, JPEG, GIF, WebP, TIFF and HEIC/AVIF: dimensions via imagesize, EXIF and GPS via kamadak-exif, XMP via roxmltree.
+//! PNG, JPEG, GIF, WebP, TIFF, HEIC/AVIF, BMP, ICO and PSD: dimensions via imagesize, EXIF and GPS via kamadak-exif, XMP via roxmltree.
 use crate::model::*;
 use exif::{In, Reader, Tag, Value as Ev};
 use imagesize::ImageType;
 use std::io::Cursor;
+
+fn le16(d: &[u8], o: usize) -> Option<u16> { d.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]])) }
 
 pub fn sniff(d: &[u8]) -> Option<ImageType> {
     let t = imagesize::image_type(d).ok()?;
     match t {
         ImageType::Png | ImageType::Jpeg | ImageType::Gif | ImageType::Webp | ImageType::Tiff => Some(t),
         // M4A/MP4 also start with "ftyp"; only image brands count.
+        ImageType::Bmp => (d.get(6..10) == Some(&[0; 4]) && matches!(le32(d, 14), Some(12 | 40 | 52 | 56 | 64 | 108 | 124))).then_some(t),
+        ImageType::Ico => (d.starts_with(&[0, 0, 1, 0]) && le16(d, 4).map_or(false, |n| (1..=256).contains(&n)) && matches!(d.get(9), Some(0))).then_some(t),
+        ImageType::Psd => d.starts_with(b"8BPS").then_some(t),
         ImageType::Heif(_) => matches!(d.get(8..12), Some(b"heic" | b"heix" | b"hevc" | b"hevx" | b"avif" | b"avis" | b"mif1" | b"msf1")).then_some(t),
         _ => None,
     }
@@ -17,7 +22,7 @@ pub fn sniff(d: &[u8]) -> Option<ImageType> {
 pub fn label(t: ImageType) -> &'static str {
     match t {
         ImageType::Png => "PNG image", ImageType::Jpeg => "JPEG image", ImageType::Gif => "GIF image", ImageType::Webp => "WebP image",
-        ImageType::Tiff => "TIFF image", ImageType::Heif(_) => "HEIC / AVIF image", _ => "Image",
+        ImageType::Tiff => "TIFF image", ImageType::Bmp => "BMP image", ImageType::Ico => "Windows icon (ICO)", ImageType::Psd => "Photoshop document (PSD)", ImageType::Heif(_) => "HEIC / AVIF image", _ => "Image",
     }
 }
 
@@ -152,6 +157,15 @@ mod tests {
         let w = parse(WEBP).unwrap();
         assert_eq!(text(&w, "EXIF", "Make"), "Acme");
         assert_eq!(text(&w, "GPS location", "Position"), "-23.550000, -46.630000");
+    }
+
+    #[test]
+    fn bmp_ico_and_psd() {
+        for (d, fmt) in [(&include_bytes!("testdata/img_test.bmp")[..], "BMP image"), (include_bytes!("testdata/img_test.ico"), "Windows icon (ICO)"), (include_bytes!("testdata/img_test.psd"), "Photoshop document (PSD)")] {
+            let s = parse(d).unwrap();
+            assert_eq!((text(&s, "Image", "Format"), text(&s, "Image", "Dimensions")), (fmt, "16 × 8"));
+        }
+        assert!(sniff(b"BM plain text that merely starts with BM").is_none());
     }
 
     #[test]

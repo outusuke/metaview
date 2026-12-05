@@ -21,8 +21,11 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **MSI** | summary info, product name / version / manufacturer / codes, file and component counts, custom actions |
 | **X.509 certificates / PEM** (.pem .crt .cer .der) | subject, issuer, validity, algorithms and key size, CA flag, alternative names, fingerprints, private-key presence |
 | **SQLite** | page size, encoding, journal mode, user version, application ID, writing SQLite version |
+| **Legacy Office (.doc / .xls; .ppt untested)** | title, author, dates, application, company, macros, embedded objects, encryption |
+| **.torrent** | name, info hash, trackers, web seeds, file list and sizes, private flag, creator, dates |
+| **SVG** | size, title, description, script / event-handler / foreignObject / external-reference counts |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
-| **PNG / JPEG / GIF / WebP / TIFF / HEIC** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
+| **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
 | **ISO 9660** | volume label, publisher, dates, Joliet, El Torito boot platforms, file list |

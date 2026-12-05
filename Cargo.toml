@@ -31,6 +31,8 @@ ttf-parser = { version = "0.25", default-features = false, features = ["std", "v
 mp4 = "0.14"
 matroska-demuxer = "0.8"
 msi = "0.11.1"
+cfb = "0.16"
+serde_bencode = "0.2"
 
 [profile.release]
 lto = true
