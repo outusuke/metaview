@@ -24,6 +24,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Legacy Office (.doc / .xls; .ppt untested)** | title, author, dates, application, company, macros, embedded objects, encryption |
 | **.torrent** | name, info hash, trackers, web seeds, file list and sizes, private flag, creator, dates |
 | **SVG** | size, title, description, script / event-handler / foreignObject / external-reference counts |
+| **Microsoft Cabinet (.cab)** | cabinet set, folders, compression, file list with dates, path-traversal / absolute names |
+| **WebAssembly** | validity, core module or component, imports (WASI use), exports, memories, producers, custom sections |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
