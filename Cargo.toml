@@ -36,6 +36,7 @@ serde_bencode = "0.2"
 wasmparser = { version = "0.230", default-features = false, features = ["std", "validate", "features"] }
 cab = "0.6.0"
 pcap-parser = "0.16"
+base64 = "0.22"
 
 [profile.release]
 lto = true
