@@ -87,7 +87,7 @@ Then:
 
 ## Not covered
 
-Flatpak single-file bundles and APK resource decoding (app label and icon).
+Flatpak single-file bundles.
 
 ## License
 

@@ -54,7 +54,11 @@ pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     if !is_aab {
         if let Some(buf) = zread(&mut z, "AndroidManifest.xml", 32 << 20) {
             match axml::parse(&buf) {
-                Ok(el) => out.extend(manifest_sections(&el)),
+                Ok(el) => {
+                    let mut secs = manifest_sections(&el);
+                    if let Some(table) = zread(&mut z, "resources.arsc", 32 << 20) { resolve_app_resources(&mut secs, &el, &table) }
+                    out.extend(secs)
+                }
                 Err(e) => { let mut s = Section::new("Manifest"); s.kv("Error", e); out.push(s); }
             }
         }
@@ -144,6 +148,15 @@ pub fn parse(data: &[u8], is_aab: bool) -> Result<Vec<Section>, String> {
     Ok(out)
 }
 
+fn resolve_app_resources(secs: &mut [Section], el: &[axml::Element], table: &[u8]) {
+    let Some(app) = el.iter().find(|e| e.name == "application") else { return };
+    let Some(flags) = secs.iter_mut().find(|s| s.title == "Application flags") else { return };
+    if let Some(l) = app.attr("label").and_then(|r| super::apkres::resolve(table, r)) {
+        if let Some(row) = flags.rows.iter_mut().find(|(k, _)| k == "Label") { row.1 = Value::Text(l) } else { flags.kv("Label", l); }
+    }
+    if let Some(i) = app.attr("icon").and_then(|r| super::apkres::resolve(table, r)) { flags.kv("Icon", i); }
+}
+
 fn manifest_sections(el: &[axml::Element]) -> Vec<Section> {
     let mut m = Section::new("APK manifest");
     if let Some(r) = el.iter().find(|e| e.name == "manifest") {
@@ -211,6 +224,15 @@ mod tests {
     use super::*;
     use std::io::Write;
     use zip::{write::FileOptions, CompressionMethod, ZipWriter};
+
+    #[test]
+    fn label_and_icon_come_from_resources_arsc() {
+        let secs = parse(include_bytes!("testdata/apk_label.apk"), false).unwrap();
+        let rows: Vec<_> = secs.iter().flat_map(|s| s.rows.iter()).collect();
+        let get = |k: &str| rows.iter().find(|(n, _)| n == k).map(|(_, v)| format!("{v:?}"));
+        assert!(get("Label").is_some_and(|v| v.contains("Label Test")), "{:?}", get("Label"));
+        assert!(get("Icon").is_some_and(|v| v.contains("res/mipmap-mdpi-v4/ic_launcher.png")));
+    }
 
     fn elf64(machine: u16, align: u64) -> Vec<u8> {
         let mut e = vec![0x7f, b'E', b'L', b'F', 2, 1, 1, 0];

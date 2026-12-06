@@ -1,4 +1,5 @@
 mod apk;
+mod apkres;
 mod apksig;
 mod archives;
 mod audio;

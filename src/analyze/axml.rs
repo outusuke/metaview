@@ -13,7 +13,7 @@ impl Element {
     }
 }
 
-fn read_pool(chunk: &[u8]) -> Vec<String> {
+pub(crate) fn read_pool(chunk: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     let (Some(hs), Some(count), Some(flags), Some(start)) =
         (le16(chunk, 2), le32(chunk, 8), le32(chunk, 16), le32(chunk, 20))
