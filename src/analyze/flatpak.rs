@@ -89,9 +89,9 @@ fn size_be(m: &[Entry], key: &str) -> Option<u64> {
     find(m, key).filter(|e| e.ty == b"t").and_then(|e| e.val.try_into().ok()).map(u64::from_be_bytes)
 }
 
-type Group = (String, Vec<(String, String)>);
+pub(crate) type Group = (String, Vec<(String, String)>);
 
-fn keyfile(s: &str) -> Vec<Group> {
+pub(crate) fn keyfile(s: &str) -> Vec<Group> {
     let mut out: Vec<Group> = Vec::new();
     for line in s.lines().take(2000).map(str::trim) {
         if let Some(g) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
