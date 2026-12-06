@@ -30,6 +30,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **macOS .pkg (XAR)** | product / component type, package IDs and versions, install location, install scripts, payload, signature presence (not verified) |
 | **Apple .dmg** | UDIF version and flags, uncompressed size, partition names, encrypted images identified |
 | **Windows .lnk** | target, arguments, working directory, icon, target timestamps and size, volume, and the tracker block (origin machine name, MAC address, file-ID creation time) |
+| **Flatpak bundle** | app or runtime ID, architecture, branch, commit subject and date, installed and download size, runtime and SDK, command, sandbox permissions (sockets, devices, filesystems, D-Bus policy) and a list of notable broad access |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
@@ -84,10 +85,6 @@ Then:
 
     cargo build --release
     ./target/release/metaview --install
-
-## Not covered
-
-Flatpak single-file bundles.
 
 ## License
 
