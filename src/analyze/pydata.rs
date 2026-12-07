@@ -13,6 +13,12 @@ pub fn is_pickle(d: &[u8]) -> bool {
 
 pub fn is_npy(d: &[u8]) -> bool { d.starts_with(NPY_MAGIC) }
 
+pub fn is_npz<'a>(names: impl Iterator<Item = &'a str>) -> bool {
+    let (mut any, mut all) = (false, true);
+    for n in names { if !n.ends_with('/') { any = true; all &= n.ends_with(".npy") } }
+    any && all
+}
+
 pub fn is_torch_zip<'a>(mut names: impl Iterator<Item = &'a str>) -> bool {
     names.any(|n| n.ends_with("/data.pkl") && n.matches('/').count() == 1)
 }
@@ -177,8 +183,33 @@ fn npy(d: &[u8]) -> Result<Vec<Section>, String> {
     Ok(out)
 }
 
+fn npz(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(d)).map_err(|e| e.to_string())?;
+    let mut s = Section::new("NumPy archive (.npz)");
+    let (mut arrays, mut objects, mut stored) = (Vec::new(), 0, 0u64);
+    for i in 0..z.len().min(500) {
+        let Ok(f) = z.by_index(i) else { continue };
+        let (name, size) = (clip(f.name(), 100), f.size());
+        stored = stored.saturating_add(size);
+        let mut head = Vec::new();
+        if std::io::Read::take(f, 4096).read_to_end(&mut head).is_err() || !is_npy(&head) { continue }
+        let major = head.get(6).copied().unwrap_or(0);
+        let start = if major == 1 { 10 } else { 12 };
+        let len = if major == 1 { le16(&head, 8).map(usize::from) } else { le32(&head, 8).map(|n| n as usize) };
+        let Some(h) = len.and_then(|l| head.get(start..start + l)).map(String::from_utf8_lossy) else { continue };
+        let descr = field(&h, "descr").and_then(|v| v.strip_prefix('\'')).and_then(|v| v.split('\'').next()).unwrap_or("?").to_string();
+        let shape = field(&h, "shape").and_then(|v| v.strip_prefix('(')).and_then(|v| v.split(')').next()).unwrap_or("?");
+        if descr.ends_with('O') { objects += 1 }
+        arrays.push(format!("{}: {descr}, shape ({})", name.trim_end_matches(".npy"), clip(shape, 60)));
+    }
+    s.kv("Arrays", arrays.len()).kv("Uncompressed size", human_size(stored));
+    if objects > 0 { s.kv("Arrays holding Python objects", format!("{objects} (loading them needs pickle, which can run code)")); }
+    s.list("Contents", arrays);
+    Ok(vec![s])
+}
+
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
-    if d.starts_with(b"PK") { torch(d) } else if is_npy(d) { npy(d) } else { pickle(d) }
+    if d.starts_with(b"PK") { if zip::ZipArchive::new(std::io::Cursor::new(d)).is_ok_and(|z| is_npz(z.file_names())) { npz(d) } else { torch(d) } } else if is_npy(d) { npy(d) } else { pickle(d) }
 }
 
 #[cfg(test)]
@@ -224,6 +255,16 @@ mod tests {
         let s = parse(TORCH).unwrap();
         assert_eq!((text(&s, "PyTorch checkpoint", "Archive format version"), text(&s, "PyTorch checkpoint", "Tensor storages"), text(&s, "PyTorch checkpoint", "Byte order")), ("3", "2", "little"));
         assert!(list(&s, "Checkpoint pickle (data.pkl)", "Imported callables").iter().any(|l| l.starts_with("torch._utils._rebuild_tensor_v2")));
+    }
+
+    #[test]
+    fn npz_lists_arrays_and_flags_object_arrays() {
+        let s = parse(include_bytes!("testdata/py_arrays.npz")).unwrap();
+        assert_eq!(text(&s, "NumPy archive (.npz)", "Arrays"), "3");
+        let c = list(&s, "NumPy archive (.npz)", "Contents");
+        assert_eq!((c[0].as_str(), c[1].as_str(), c[2].as_str()), ("weights: <f4, shape (4, 3)", "ids: <i8, shape (10,)", "flags: |b1, shape (2,)"));
+        let o = parse(include_bytes!("testdata/py_objects.npz")).unwrap();
+        assert!(text(&o, "NumPy archive (.npz)", "Arrays holding Python objects").starts_with("1 "));
     }
 
     #[test]

@@ -23,6 +23,7 @@ mod kdbx;
 mod calendar;
 mod geo;
 mod keystore;
+mod avro;
 mod parquet;
 mod pyc;
 mod subtitle;
@@ -58,14 +59,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Avro, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Avro => avro::label(), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -123,7 +124,7 @@ fn detect(d: &[u8]) -> Kind {
             let manifest = has("manifest.json");
             if has("META-INF/MANIFEST.MF") { return Kind::Jar; }
             if geo::is_kmz(z.file_names()) { return Kind::Geo; }
-            if pydata::is_torch_zip(z.file_names()) { return Kind::PyData; }
+            if pydata::is_torch_zip(z.file_names()) || pydata::is_npz(z.file_names()) { return Kind::PyData; }
             if manifest && docs::webext_manifest(&mut z).is_some() { return Kind::WebExt; }
         }
         return Kind::Zip;
@@ -156,6 +157,7 @@ fn detect(d: &[u8]) -> Kind {
     if keystore::sniff(d) { return Kind::Keystore; }
     if pyc::sniff(d) { return Kind::Pyc; }
     if parquet::sniff(d) { return Kind::Parquet; }
+    if avro::sniff(d) { return Kind::Avro; }
     if unixarch::sniff(d) { return Kind::UnixArchive; }
     if subtitle::sniff(d) { return Kind::Subtitle; }
     if certfile::sniff(d) { return Kind::Cert; }
@@ -283,6 +285,7 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::Subtitle => subtitle::parse(&data)?,
             Kind::UnixArchive => unixarch::parse(&data)?,
             Kind::Parquet => parquet::parse(&data)?,
+            Kind::Avro => avro::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
             Kind::Vsix => docs::vsix(&data)?,
             Kind::Crx => docs::crx(&data)?,
@@ -369,6 +372,7 @@ mod tests {
         for f in [&include_bytes!("testdata/sub_test.srt")[..], include_bytes!("testdata/sub_test.vtt"), include_bytes!("testdata/sub_test.ass")] { assert!(detect(f) == Kind::Subtitle); }
         for f in [&include_bytes!("testdata/arc_test.bz2")[..], include_bytes!("testdata/arc_test.lz4"), include_bytes!("testdata/arc_test.newc"), include_bytes!("testdata/arc_test.odc"), include_bytes!("testdata/arc_test.a")] { assert!(detect(f) == Kind::UnixArchive); }
         assert!(detect(include_bytes!("testdata/pq_test.parquet")) == Kind::Parquet);
+        assert!(detect(include_bytes!("testdata/avro_null.avro")) == Kind::Avro && detect(include_bytes!("testdata/py_arrays.npz")) == Kind::PyData);
         for f in [&include_bytes!("testdata/pgp_rsa_pub.asc")[..], include_bytes!("testdata/pgp_ed_pub.gpg"), include_bytes!("testdata/pgp_message.asc")] { assert!(detect(f) == Kind::Pgp); }
         for f in [&include_bytes!("testdata/py_evil_p4.pkl")[..], include_bytes!("testdata/py_array.npy"), include_bytes!("testdata/py_checkpoint.pt")] { assert!(detect(f) == Kind::PyData); }
         assert!(detect(include_bytes!("testdata/model_tiny.safetensors")) == Kind::MlModel);
