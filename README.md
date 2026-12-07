@@ -46,6 +46,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Java and PKCS#12 keystores** (.jks, .jceks, .p12, .pfx) | entry list with aliases and dates, certificate details, integrity MAC and iterations, which encryption protects each container (PBES2 vs legacy RC2/3DES), friendly names, and warnings for weak or missing protection. Nothing inside an encrypted container is shown without the password |
 | **Python bytecode** (.pyc) | interpreter version from the magic number, source modification time and size, or the source hash and whether it is checked |
 | **Subtitles** (.srt, .vtt, .ass, .ssa) | cue count, first and last timestamps, time on screen, reading speed, encoding and line endings; WebVTT blocks; ASS script info, styles and fonts |
+| **bzip2, LZ4, cpio, ar** (.bz2, .lz4, .cpio, .a) | bzip2 block size; LZ4 frame flags, stored size and header checksum; cpio (newc and odc) entry list, setuid files and unsafe paths; ar members, GNU and BSD long names, symbol index |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
