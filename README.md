@@ -47,6 +47,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Python bytecode** (.pyc) | interpreter version from the magic number, source modification time and size, or the source hash and whether it is checked |
 | **Subtitles** (.srt, .vtt, .ass, .ssa) | cue count, first and last timestamps, time on screen, reading speed, encoding and line endings; WebVTT blocks; ASS script info, styles and fonts |
 | **bzip2, LZ4, cpio, ar** (.bz2, .lz4, .cpio, .a) | bzip2 block size; LZ4 frame flags, stored size and header checksum; cpio (newc and odc) entry list, setuid files and unsafe paths; ar members, GNU and BSD long names, symbol index |
+| **Apache Parquet** (.parquet) | row, row-group and column counts, schema with logical types, compression codecs, compressed vs uncompressed size, writer, key/value metadata, and a note when written from pandas. Encrypted footers are reported but not read |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
