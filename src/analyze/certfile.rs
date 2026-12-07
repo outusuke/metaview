@@ -20,7 +20,7 @@ fn alg(oid: &str) -> String {
     }.to_string()
 }
 
-fn describe(der: &[u8], title: String) -> Option<Section> {
+pub(crate) fn describe(der: &[u8], title: String) -> Option<Section> {
     let (_, c) = X509Certificate::from_der(der).ok()?;
     let mut s = Section::new(&title);
     s.kv("Subject", c.subject());

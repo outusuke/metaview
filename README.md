@@ -43,6 +43,9 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Jupyter notebooks** | nbformat, kernel and language, cell counts, how many were run and how many keep saved output, saved images and error tracebacks, shell and pip magics, imported modules |
 | **iCalendar / vCard** (.ics, .vcf) | calendar name, producer, method (invitations show as REQUEST), event, task and reminder counts, recurring events, attendees and organizers, online meeting links, first and last event, event list; contact counts and which fields they carry |
 | **GPX / KML / KMZ** | creator, track points, length, duration, average speed, elevation range and ascent, bounding box, waypoints and placemarks, sensor data such as heart rate, and a flag that the file contains location history; KML network links |
+| **Java and PKCS#12 keystores** (.jks, .jceks, .p12, .pfx) | entry list with aliases and dates, certificate details, integrity MAC and iterations, which encryption protects each container (PBES2 vs legacy RC2/3DES), friendly names, and warnings for weak or missing protection. Nothing inside an encrypted container is shown without the password |
+| **Python bytecode** (.pyc) | interpreter version from the magic number, source modification time and size, or the source hash and whether it is checked |
+| **Subtitles** (.srt, .vtt, .ass, .ssa) | cue count, first and last timestamps, time on screen, reading speed, encoding and line endings; WebVTT blocks; ASS script info, styles and fonts |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
