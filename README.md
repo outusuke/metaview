@@ -39,6 +39,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **KeePass (.kdbx / .kdb)** | format version, cipher, compression, and key-derivation algorithm, iterations, memory and parallelism read from the unencrypted header |
 | **Python pickle / PyTorch .pt / NumPy .npy** | pickle protocol, imported callables and a heuristic list of risky ones (`os.system`, `eval`, `subprocess`…) found without running anything; PyTorch archive version, byte order, tensor storages and TorchScript; .npy dtype, shape, size check, and the pickle inside object arrays (protocol 0 and 1 text pickles are not detected) |
 | **OpenPGP** (.asc, .gpg, .pgp, .sig) | key algorithm, size or curve, fingerprint, key ID, creation and expiry, usage flags, user IDs, revocation, and whether a secret key is passphrase-protected; signature type, hash and issuer; recipients of encrypted messages. Version 4 keys only |
+| **ONNX models** | IR version, producer, opset imports, metadata, graph name, node and operator counts, custom-domain operators, weight count and types, parameter total, external weight files, inputs and outputs with types and shapes |
+| **Jupyter notebooks** | nbformat, kernel and language, cell counts, how many were run and how many keep saved output, saved images and error tracebacks, shell and pip magics, imported modules |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
