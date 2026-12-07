@@ -37,6 +37,7 @@ wasmparser = { version = "0.230", default-features = false, features = ["std", "
 cab = "0.6.0"
 pcap-parser = "0.16"
 base64 = "0.22"
+ical = "0.11"
 
 [profile.release]
 lto = true

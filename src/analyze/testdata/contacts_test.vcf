@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Metaview//EN
+EMAIL:ada@example.org
+FN:Ada Lovelace
+N:Lovelace;Ada;;;
+TEL:+55 11 99999-0000
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+PRODID:-//Metaview//EN
+EMAIL:grace@example.org
+FN:Grace Hopper
+N:Hopper;Grace;;;
+END:VCARD
