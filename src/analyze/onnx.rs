@@ -4,12 +4,12 @@ use std::collections::{BTreeMap, HashSet};
 
 const MAX_ITEMS: usize = 2_000_000;
 
-enum Val<'a> { Varint(u64), Fixed, Bytes(&'a [u8]) }
+pub(super) enum Val<'a> { Varint(u64), Fixed, Bytes(&'a [u8]) }
 
-struct Pb<'a> { d: &'a [u8], p: usize, bad: bool }
+pub(super) struct Pb<'a> { d: &'a [u8], p: usize, bad: bool }
 
 impl<'a> Pb<'a> {
-    fn new(d: &'a [u8]) -> Self { Pb { d, p: 0, bad: false } }
+    pub(super) fn new(d: &'a [u8]) -> Self { Pb { d, p: 0, bad: false } }
 
     fn varint(&mut self) -> Option<u64> {
         let (mut v, mut shift) = (0u64, 0);
