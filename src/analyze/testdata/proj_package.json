@@ -1,0 +1,37 @@
+{
+  "name": "webapp-example",
+  "version": "2.1.0",
+  "description": "Example web app",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "build": "tsc",
+    "postinstall": "node setup.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "express": "^4.19.2",
+    "leftpad": "github:someone/leftpad#main",
+    "star": "*",
+    "tool": "https://example.org/tool.tgz"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://example.org/app.git"
+  },
+  "bin": {
+    "app": "cli.js"
+  }
+}
