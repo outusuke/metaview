@@ -52,6 +52,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Apache ORC** (.orc) | row, stripe and column counts, schema, compression (zlib, snappy and zstd footers are read), writer and version, user metadata |
 | **Git internals** (.pack, .idx, .bundle, .git/index) | pack object counts by type and delta share with checksum verification; pack index consistency; bundle refs and prerequisites; staging-area entries, executables, symlinks, submodules, conflicts and extensions (index versions 2 to 4) |
 | **Email** (.eml) | subject, sender, recipients, date, message ID, mailer, decoded MIME text, attachments with types and sizes, the Received chain, SPF/DKIM/DMARC verdicts and DKIM domains, and flags for a Reply-To or Return-Path that points to a different domain |
+| **Container images** (docker save and OCI layout tars) | tags and platform, creation time, layers with unpacked file counts (gzip layers are read too), runtime user, entrypoint, ports, volumes, labels, build history, and environment variables with credential-looking values hidden and flagged |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
