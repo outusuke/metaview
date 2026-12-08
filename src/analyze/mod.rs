@@ -17,6 +17,7 @@ mod images;
 mod elf;
 mod jarsig;
 mod macho;
+mod dex;
 mod diskimg;
 mod email;
 mod flatpak;
@@ -25,6 +26,7 @@ mod kdbx;
 mod calendar;
 mod geo;
 mod gitfiles;
+mod javaclass;
 mod keystore;
 mod arrow;
 mod avro;
@@ -316,8 +318,8 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::Deb => packages::deb(&data)?,
             Kind::Rpm => packages::rpm(&data)?,
             Kind::SquashFs => packages::squashfs(&data, "SquashFS image").into_iter().collect(),
-            Kind::JavaClass => packages::java_class(&data),
-            Kind::Dex => packages::dex(&data),
+            Kind::JavaClass => javaclass::parse(&data).unwrap_or_else(|_| packages::java_class(&data)),
+            Kind::Dex => dex::parse(&data).unwrap_or_else(|_| packages::dex(&data)),
             Kind::Script => packages::script(&data),
             Kind::Unknown => vec![],
         })

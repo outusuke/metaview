@@ -40,6 +40,7 @@ base64 = "0.22"
 ical = "0.11"
 mail-parser = "0.10"
 toml = "0.8"
+cafebabe = "0.9.0"
 
 [profile.release]
 lto = true

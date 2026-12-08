@@ -71,7 +71,9 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **.rpm** | name/version/arch/license, scriptlets, requires/provides, file list, header/payload digest checks, PGP key ID |
 | **SquashFS / snap** | version, compression, inode count, created time |
 | **JAR / ZIP** | manifest (Main-Class, JDK…), v1 signature verification (RSA, ECDSA), signer certificate, compression ratio, entries |
-| **Java .class / Android .dex / scripts** | Java target version, DEX counts & method-limit use, shebang |
+| **Java .class** | class kind and hierarchy, Java release it targets, fields and methods in readable form, native methods and entry point, notable API use (processes, reflection, network, native or dynamic loading) and URLs in string constants |
+| **Android .dex** | header integrity (size, Adler-32 and SHA-1), counts and method-limit use, classes and packages, notable API references (dynamic code loading, SMS, phone identifiers, reflection), URLs, and a note when names look minified |
+| **Scripts** | shebang, line count, line endings |
 
 `metaview --dump FILE...` prints reports as text without opening a window; add `--json` for one JSON object per line. The header's copy button copies the report to the clipboard.
 
