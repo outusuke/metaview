@@ -48,6 +48,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Subtitles** (.srt, .vtt, .ass, .ssa) | cue count, first and last timestamps, time on screen, reading speed, encoding and line endings; WebVTT blocks; ASS script info, styles and fonts |
 | **bzip2, LZ4, cpio, ar** (.bz2, .lz4, .cpio, .a) | bzip2 block size; LZ4 frame flags, stored size and header checksum; cpio (newc and odc) entry list, setuid files and unsafe paths; ar members, GNU and BSD long names, symbol index |
 | **Apache Parquet** (.parquet) | row, row-group and column counts, schema with logical types, compression codecs, compressed vs uncompressed size, writer, key/value metadata, and a note when written from pandas. Encrypted footers are reported but not read |
+| **Apache Arrow IPC** (.arrow, .feather, .arrows) | file or stream, columns with types (including nested, decimal and timestamp zone), record batch and row counts, compression, schema metadata |
 | **Apache Avro** (.avro) | codec, root schema and field types, record and block counts, user metadata |
 | **Apache ORC** (.orc) | row, stripe and column counts, schema, compression (zlib, snappy and zstd footers are read), writer and version, user metadata |
 | **Git internals** (.pack, .idx, .bundle, .git/index) | pack object counts by type and delta share with checksum verification; pack index consistency; bundle refs and prerequisites; staging-area entries, executables, symlinks, submodules, conflicts and extensions (index versions 2 to 4) |
