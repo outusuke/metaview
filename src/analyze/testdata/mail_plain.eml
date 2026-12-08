@@ -1,0 +1,9 @@
+From: a@b.c
+To: d@e.f
+Subject: plain
+Date: Mon, 01 Jan 2024 00:00:00 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+hi

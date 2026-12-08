@@ -1,0 +1,79 @@
+From: Ada Lovelace <ada@example.org>
+To: Bob <bob@example.com>, carol@example.net
+Cc: Dan <dan@example.com>
+Reply-To: Ada <ada@other-domain.test>
+Subject: =?utf-8?b?T2zDoSwgYcOnw6NvIHLDoXBpZGE6IHJlbGF0w7NyaW8=?=
+Date: Wed, 04 Mar 2026 10:30:00 -0300
+Message-ID: <abc123@example.org>
+In-Reply-To: <prev456@example.com>
+X-Mailer: MetaTest Mailer 1.0
+Return-Path: <bounce@mailer.example.org>
+Received: from mail.example.org (mail.example.org [203.0.113.5]) by
+ mx.example.com with ESMTPS id 1; Wed, 04 Mar 2026 13:30:05 +0000
+Received: from [10.0.0.2] (host.local [10.0.0.2]) by mail.example.org with
+ ESMTPSA id 0; Wed, 04 Mar 2026 13:30:01 +0000
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=example.org;
+ dkim=pass header.d=example.org; dmarc=fail header.from=example.org
+DKIM-Signature:
+ v=1; a=rsa-sha256; d=example.org; s=sel1; h=from:to:subject; bh=abc; b=def
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============4135124601953064059=="
+
+--===============4135124601953064059==
+Content-Type: multipart/alternative;
+ boundary="===============9080446390888680941=="
+
+--===============9080446390888680941==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Plain text body
+
+--===============9080446390888680941==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><p>Hello</p></body></html>
+
+--===============9080446390888680941==--
+
+--===============4135124601953064059==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=utf-8''relat%C3%B3rio.pdf
+MIME-Version: 1.0
+
+JVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYt
+MS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBm
+YWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQ
+REYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEu
+NCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFr
+ZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERG
+LTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQg
+ZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2Ul
+UERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0x
+LjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZh
+a2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBE
+Ri0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40
+IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtl
+JVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYt
+MS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBm
+YWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQ
+REYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEu
+NCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFr
+ZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERG
+LTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQg
+ZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2Ul
+UERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0x
+LjQgZmFrZSVQREYtMS40IGZha2UlUERGLTEuNCBmYWtlJVBERi0xLjQgZmFrZQ==
+
+--===============4135124601953064059==
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="data.bin"
+MIME-Version: 1.0
+
+eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg=
+
+--===============4135124601953064059==--

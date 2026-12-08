@@ -51,6 +51,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Apache Avro** (.avro) | codec, root schema and field types, record and block counts, user metadata |
 | **Apache ORC** (.orc) | row, stripe and column counts, schema, compression (zlib, snappy and zstd footers are read), writer and version, user metadata |
 | **Git internals** (.pack, .idx, .bundle, .git/index) | pack object counts by type and delta share with checksum verification; pack index consistency; bundle refs and prerequisites; staging-area entries, executables, symlinks, submodules, conflicts and extensions (index versions 2 to 4) |
+| **Email** (.eml) | subject, sender, recipients, date, message ID, mailer, decoded MIME text, attachments with types and sizes, the Received chain, SPF/DKIM/DMARC verdicts and DKIM domains, and flags for a Reply-To or Return-Path that points to a different domain |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
