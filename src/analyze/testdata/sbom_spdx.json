@@ -1,0 +1,66 @@
+{
+    "SPDXID": "SPDXRef-DOCUMENT",
+    "creationInfo": {
+        "created": "2026-12-01T12:00:00Z",
+        "creators": [
+            "Tool: metaview-tests",
+            "Organization: Example Org"
+        ]
+    },
+    "dataLicense": "CC0-1.0",
+    "name": "demo-sbom",
+    "spdxVersion": "SPDX-2.3",
+    "documentNamespace": "https://example.org/spdx/demo-1",
+    "packages": [
+        {
+            "SPDXID": "SPDXRef-Package-app",
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": false,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "MIT",
+            "name": "demo-app",
+            "versionInfo": "1.2.3"
+        },
+        {
+            "SPDXID": "SPDXRef-Package-foo",
+            "checksums": [
+                {
+                    "algorithm": "SHA256",
+                    "checksumValue": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                }
+            ],
+            "downloadLocation": "https://example.org/libfoo-2.0.tar.gz",
+            "filesAnalyzed": false,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "GPL-3.0-only",
+            "name": "libfoo",
+            "versionInfo": "2.0"
+        },
+        {
+            "SPDXID": "SPDXRef-Package-bar",
+            "downloadLocation": "NOASSERTION",
+            "filesAnalyzed": false,
+            "licenseConcluded": "NOASSERTION",
+            "licenseDeclared": "NOASSERTION",
+            "name": "libbar",
+            "versionInfo": "0.1"
+        }
+    ],
+    "relationships": [
+        {
+            "spdxElementId": "SPDXRef-DOCUMENT",
+            "relatedSpdxElement": "SPDXRef-Package-app",
+            "relationshipType": "DESCRIBES"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-app",
+            "relatedSpdxElement": "SPDXRef-Package-foo",
+            "relationshipType": "DEPENDS_ON"
+        },
+        {
+            "spdxElementId": "SPDXRef-Package-app",
+            "relatedSpdxElement": "SPDXRef-Package-bar",
+            "relationshipType": "DEPENDS_ON"
+        }
+    ]
+}
