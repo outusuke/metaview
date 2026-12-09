@@ -111,6 +111,7 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     }
     let mut out = vec![img];
     out.extend(exif_sections(d));
+    out.extend(super::imgextra::sections(d));
     if let Some((len, items)) = xmp_items(d) {
         let mut m = Section::new("Embedded metadata");
         m.kv("XMP packet", format!("{len} bytes"));

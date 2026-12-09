@@ -16,6 +16,7 @@ mod docs;
 mod dmg;
 mod fonts;
 mod images;
+mod imgextra;
 mod elf;
 mod jarsig;
 mod macho;
