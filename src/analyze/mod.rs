@@ -21,6 +21,7 @@ mod dex;
 mod diskimg;
 mod email;
 mod extfs;
+mod fits;
 mod flatpak;
 mod appentry;
 mod kdbx;
@@ -40,6 +41,7 @@ mod subtitle;
 mod unixarch;
 mod linuxfs;
 mod lnk;
+mod matfile;
 mod notebook;
 mod onnx;
 mod pgp;
@@ -72,14 +74,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Avro, Orc, GitFile, Email, Container, Manifest, Lockfile, Sbom, Arrow, Har, ExtFs, LinuxFs, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Avro, Orc, GitFile, Email, Container, Manifest, Lockfile, Sbom, Arrow, Har, ExtFs, LinuxFs, Fits, Mat, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => "Linux/Unix ELF binary", Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Avro => avro::label(), Kind::Orc => orc::label(), Kind::GitFile => gitfiles::label(data), Kind::Email => email::label(), Kind::Container => container::label(), Kind::Manifest => manifests::label(data), Kind::Lockfile => lockfiles::label(data), Kind::Sbom => sbom::label(data), Kind::Arrow => arrow::label(data), Kind::Har => har::label(), Kind::ExtFs => extfs::label(data), Kind::LinuxFs => linuxfs::label(data), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Avro => avro::label(), Kind::Orc => orc::label(), Kind::GitFile => gitfiles::label(data), Kind::Email => email::label(), Kind::Container => container::label(), Kind::Manifest => manifests::label(data), Kind::Lockfile => lockfiles::label(data), Kind::Sbom => sbom::label(data), Kind::Arrow => arrow::label(data), Kind::Har => har::label(), Kind::ExtFs => extfs::label(data), Kind::LinuxFs => linuxfs::label(data), Kind::Fits => fits::label(), Kind::Mat => matfile::label(data), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -95,6 +97,8 @@ fn detect(d: &[u8]) -> Kind {
     if arrow::sniff(d) { return Kind::Arrow; }
     if extfs::sniff(d) { return Kind::ExtFs; }
     if linuxfs::sniff(d) { return Kind::LinuxFs; }
+    if fits::sniff(d) { return Kind::Fits; }
+    if matfile::sniff(d) { return Kind::Mat; }
     if d.starts_with(b"\x7fELF") { return Kind::Elf; }
     if d.starts_with(b"MZ") { return Kind::Pe; }
     if d.starts_with(b"!<arch>\n") && d.windows(13).take(200).any(|w| w == b"debian-binary") { return Kind::Deb; }
@@ -320,6 +324,8 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
             Kind::Har => har::parse(&data)?,
             Kind::ExtFs => extfs::parse(&data)?,
             Kind::LinuxFs => linuxfs::parse(&data)?,
+            Kind::Fits => fits::parse(&data)?,
+            Kind::Mat => matfile::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
             Kind::Vsix => docs::vsix(&data)?,
             Kind::Crx => docs::crx(&data)?,
@@ -411,6 +417,9 @@ mod tests {
         assert!(detect(include_bytes!("testdata/fs_ext4.bin")) == Kind::ExtFs);
         assert!(detect(include_bytes!("testdata/fs_test.cramfs")) == Kind::LinuxFs);
         assert!(detect(include_bytes!("testdata/fs_test.swap")) == Kind::LinuxFs);
+        assert!(detect(include_bytes!("testdata/sci_test.fits")) == Kind::Fits);
+        assert!(detect(include_bytes!("testdata/sci_test.mat")) == Kind::Mat);
+        assert!(detect(include_bytes!("testdata/sci_zip.mat")) == Kind::Mat);
         for f in [&include_bytes!("testdata/arrow_plain.arrow")[..], include_bytes!("testdata/arrow_test.arrows")] { assert!(detect(f) == Kind::Arrow); }
         for f in [&include_bytes!("testdata/sbom_cdx_env.json")[..], include_bytes!("testdata/sbom_cdx_req.json"), include_bytes!("testdata/sbom_spdx.json")] { assert!(detect(f) == Kind::Sbom); }
         for f in [&include_bytes!("testdata/lock_npm.json")[..], include_bytes!("testdata/lock_yarn.lock"), include_bytes!("testdata/lock_cargo.lock"), include_bytes!("testdata/lock_uv.lock"), include_bytes!("testdata/lock_poetry.lock")] { assert!(detect(f) == Kind::Lockfile); }
