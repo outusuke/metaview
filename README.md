@@ -58,6 +58,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Lockfiles** (package-lock.json, yarn.lock, Cargo.lock, uv.lock, poetry.lock) | package and distinct-name counts, packages locked at several versions, where packages come from (registries, git, direct URLs, local), packages without integrity hashes, and npm packages that run install scripts |
 | **SBOMs** (CycloneDX and SPDX JSON) | spec version, generator, subject, component or package counts, ecosystems, license tally, missing hashes or licenses, copyleft licenses, dependency edges, and CycloneDX vulnerabilities by severity |
 | **HAR captures** (HTTP Archive) | recorder and browser, pages, request count and time span, hosts, methods, status classes, failed requests, plus the names (never values) of credentials, cookies and credential-like URL or body fields it contains |
+| **ext2 / ext3 / ext4 images** | type from feature flags, label, UUID, block and volume size, free space, inodes, state, creation and last-write times, journal, feature lists |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
