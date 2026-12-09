@@ -67,6 +67,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **3D models** (STL, PLY, OBJ, glTF/GLB) | triangle and vertex counts, bounding box, dimensions, surface area and volume measured from the geometry; PLY elements, OBJ materials, glTF scene counts, extensions and external files |
 | **AutoCAD DXF / DWG** | DXF version, units, layers with entity counts and visibility, blocks, entity tally and approximate extents; DWG version only |
 | **Apple provisioning profiles** (.mobileprovision, .provisionprofile) | profile type (development, ad hoc, enterprise, App Store), team, app identifier, dates, device count, debuggable flag, entitlement names and the embedded signing certificates |
+| **Time zone files** (TZif) | version, transition count and range, local time types with UTC offsets and DST flags, leap seconds, POSIX rule footer |
+| **gettext catalogs** (.mo) | message, plural and context counts, language, project, translator, revision dates, plural rule and charset (message text is not shown) |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
