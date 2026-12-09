@@ -106,6 +106,17 @@ pub fn ipa(d: &[u8]) -> Result<Vec<Section>, String> {
     Ok(out)
 }
 
+/// A standalone .mobileprovision / .provisionprofile: a CMS SignedData blob whose payload is an XML plist.
+pub fn profile_sniff(d: &[u8]) -> bool {
+    d.len() > 64 && d[0] == 0x30 && matches!(d[1], 0x80 | 0x82 | 0x83) && d[..24].windows(9).any(|w| w == b"\x2a\x86\x48\x86\xf7\x0d\x01\x07\x02")
+        && d.windows(6).take(1 << 22).any(|w| w == b"<plist")
+}
+
+pub fn profile(d: &[u8]) -> Result<Vec<Section>, String> {
+    let s = provisioning(d);
+    if s.is_empty() { Err("no readable property list inside the profile".into()) } else { Ok(s) }
+}
+
 fn provisioning(blob: &[u8]) -> Vec<Section> {
     let start = blob.windows(5).position(|w| w == b"<?xml");
     let end = blob.windows(8).rposition(|w| w == b"</plist>");
@@ -125,6 +136,9 @@ fn provisioning(blob: &[u8]) -> Vec<Section> {
     if let Some(t) = p.get("TeamIdentifier") { s.kv("Team ID", t.text()); }
     s.list("Platforms", p.get("Platform").map(|x| x.arr().iter().map(Pv::text).collect()).unwrap_or_default());
     if let Some(dv) = p.get("ProvisionedDevices") { s.kv("Provisioned devices", dv.arr().len()); }
+    if let Some(id) = ent.and_then(|e| e.get("application-identifier").or_else(|| e.get("com.apple.application-identifier"))) { s.kv("Application identifier", id.text()); }
+    if ent.is_some() { s.kv("Debuggable (get-task-allow)", yn(task_allow)); }
+    if let Some(ttl) = p.get("TimeToLive") { s.kv("Time to live (days)", ttl.text()); }
     if let Some(Pv::Dict(e)) = ent { s.list("Entitlements", e.iter().map(|(k, _)| k.clone()).collect()); }
     let mut out = vec![s];
     let der: Vec<u8> = p.get("DeveloperCertificates").map(|c| c.arr().iter().flat_map(|x| if let Pv::Data(d) = x { d.clone() } else { vec![] }).collect()).unwrap_or_default();
@@ -445,6 +459,20 @@ mod tests {
         assert_eq!(text(&secs, "Provisioning profile", "Provisioned devices"), Some("2"));
         assert_eq!(text(&secs, "Provisioning profile", "Team"), Some("Acme"));
         assert!(provisioning(b"no plist here").is_empty());
+    }
+
+    #[test]
+    fn standalone_signed_profile_from_openssl() {
+        let d: &[u8] = include_bytes!("testdata/prof_test.mobileprovision");
+        assert!(profile_sniff(d) && !profile_sniff(b"0\x82\x00\x10 not a profile at all, just der-looking bytes, padding padding padding"));
+        let secs = profile(d).unwrap();
+        for (k, v) in [("Type", "Development"), ("Name", "Demo Development"), ("Team", "Test Org"), ("Team ID", "ABCDE12345"), ("Provisioned devices", "3"), ("Application identifier", "ABCDE12345.com.example.demo"),
+            ("Debuggable (get-task-allow)", "yes"), ("Time to live (days)", "365"), ("UUID", "12345678-90AB-CDEF-1234-567890ABCDEF")] {
+            assert_eq!(text(&secs, "Provisioning profile", k), Some(v), "{k}");
+        }
+        assert!(secs.iter().any(|s| s.title == "Provisioning certificates"), "{:?}", secs.iter().map(|s| &s.title).collect::<Vec<_>>());
+        assert!(profile(&d[..64]).is_err());
+        for cut in (0..d.len()).step_by(97) { let _ = profile_sniff(&d[..cut]); let _ = profile(&d[..cut]); }
     }
 
     #[test]
