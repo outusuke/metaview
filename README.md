@@ -62,6 +62,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **cramfs / swap areas** | cramfs name, file count, blocks, edition, CRC and endianness; swap size, page size, label and UUID |
 | **FITS** | observation keywords (object, telescope, instrument, date, exposure) and every HDU with image size and type or table columns |
 | **MATLAB MAT-files** | header, byte order, and each variable with class and dimensions (v7.3 files are identified only) |
+| **NetCDF classic / HDF5** | NetCDF dimensions, global and variable attributes, variables with types and shapes; HDF5 superblock version, sizes and declared length |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
