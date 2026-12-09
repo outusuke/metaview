@@ -73,6 +73,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Credential files** (.env, .netrc, .git-credentials, .npmrc) | variable names, hosts and registries, secret-looking names, passwords embedded in URLs and well-known key prefixes; values are never shown |
 | **Windows registry exports** (.reg) | header form, key and value counts, root keys, value types, deletions, and findings for autorun, service, Winlogon, AppInit and debugger-hijack keys |
 | **Terraform / OpenTofu state** (.tfstate) | versions, serial, resource and instance counts by type, providers, outputs, and plain-text secret attributes by name (values are never shown) |
+| **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |

@@ -41,6 +41,8 @@ ical = "0.11"
 mail-parser = "0.10"
 toml = "0.8"
 cafebabe = "0.9.0"
+serde_yaml = "0.9"
+serde = "1"
 
 [profile.release]
 lto = true
