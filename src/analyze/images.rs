@@ -45,7 +45,7 @@ fn dms(v: &Ev) -> Option<f64> {
     Some(f(0)? + f(1)? / 60.0 + f(2)? / 3600.0)
 }
 
-fn exif_sections(d: &[u8]) -> Vec<Section> {
+pub(super) fn exif_sections(d: &[u8]) -> Vec<Section> {
     let Ok(ex) = Reader::new().read_from_container(&mut Cursor::new(d)) else { return vec![] };
     let get = |t: Tag| ex.get_field(t, In::PRIMARY);
     let mut x = Section::new("EXIF");

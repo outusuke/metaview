@@ -74,6 +74,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Windows registry exports** (.reg) | header form, key and value counts, root keys, value types, deletions, and findings for autorun, service, Winlogon, AppInit and debugger-hijack keys |
 | **Terraform / OpenTofu state** (.tfstate) | versions, serial, resource and instance counts by type, providers, outputs, and plain-text secret attributes by name (values are never shown) |
 | **Image extras** (JPEG, PNG, WebP) | ICC colour profile, IPTC caption and credit fields, JPEG comments, PNG text chunks including AI generation settings (Stable Diffusion, ComfyUI), and C2PA content-credential markers |
+| **Camera RAW** (DNG, CR2, ORF, RW2, RAF, Nikon/Sony TIFF-based) | camera, DNG version, sensor resolution, bit depth, layout and compression, embedded previews, plus EXIF and GPS |
 | **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
 | **GitHub Actions / Docker Compose** | triggers, jobs, runners, actions used, secrets referenced; services, images, volumes; findings such as unpinned actions, script injection, pull_request_target, privileged containers, host mounts and hardcoded secret variables |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
