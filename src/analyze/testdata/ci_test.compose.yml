@@ -1,0 +1,22 @@
+name: shop
+services:
+  web:
+    image: nginx:latest
+    ports: ["80:80", "127.0.0.1:8443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/var/lib/data
+    environment:
+      DB_PASSWORD: hunter2compose
+      LOG_LEVEL: info
+    privileged: true
+  db:
+    image: postgres:16
+    network_mode: host
+    environment:
+      - POSTGRES_PASSWORD=s3cretpg
+  api:
+    build: ./api
+    depends_on: [db]
+volumes:
+  data: {}

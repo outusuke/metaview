@@ -1,0 +1,24 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+permissions: write-all
+env:
+  REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: some-org/deploy-action@main
+      - uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610
+      - run: echo "${{ github.event.pull_request.title }}"
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+  release:
+    runs-on: [self-hosted, linux]
+    needs: build
+    steps:
+      - uses: ./.github/actions/local
+      - uses: docker://alpine:3.19
