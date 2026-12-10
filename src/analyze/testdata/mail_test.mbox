@@ -1,0 +1,75 @@
+From MAILER-DAEMON Thu Dec 10 13:02:42 2026
+From: Ada <ada@example.test>
+To: bob@example.test
+Subject: Hello
+Date: Mon, 05 Jan 2026 10:00:00 +0000
+Message-ID: <2784213823187894391@x.test>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+hi
+
+From MAILER-DAEMON Thu Dec 10 13:02:42 2026
+From: Ada <ada@example.test>
+To: bob@example.test
+Subject: Re: Hello
+Date: Tue, 06 Jan 2026 11:00:00 +0000
+Message-ID: <7149689907984569331@x.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============5254694952668892643=="
+
+--===============5254694952668892643==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+again
+
+--===============5254694952668892643==
+Content-Type: application/zip
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="inv.zip"
+MIME-Version: 1.0
+
+UEsDBGRhdGE=
+
+--===============5254694952668892643==--
+
+From MAILER-DAEMON Thu Dec 10 13:02:42 2026
+From: Carol <carol@example.test>
+To: bob@example.test
+Subject: Invoice
+Date: Mon, 02 Mar 2026 09:30:00 +0000
+Message-ID: <1082992575086951053@x.test>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============8950488997953832807=="
+
+--===============8950488997953832807==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+see attached
+
+--===============8950488997953832807==
+Content-Type: application/zip
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="inv.zip"
+MIME-Version: 1.0
+
+UEsDBGRhdGE=
+
+--===============8950488997953832807==--
+
+From MAILER-DAEMON Thu Dec 10 13:02:42 2026
+From: Dan <dan@example.test>
+To: bob@example.test
+Subject: Year end
+Date: Wed, 31 Dec 2025 23:59:00 +0000
+Message-ID: <6361787497723989186@x.test>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+>From me to you
+second line
+
