@@ -1,0 +1,86 @@
+WARC/1.0
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:66bda357-9f47-46b9-b698-187a0ea95e9e>
+WARC-Filename: web_test.warc
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Block-Digest: sha1:BUB4QOZ726MWRKLKITAIVHFKNVK3L6LD
+Content-Type: application/warc-fields
+Content-Length: 73
+
+software: testcrawler/1.0
+format: WARC File Format 1.1
+isPartOf: demo
+
+
+WARC/1.0
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:932d9f2b-9810-4468-b6bd-e90a69f54e58>
+WARC-Target-URI: https://example.test/
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Payload-Digest: sha1:JEXJR23VJNMISKZO2PJJFAYRPVKZAOS5
+WARC-Block-Digest: sha1:UCM33T65I5DLUFMG6V6BELDVAJ7NIRXH
+Content-Type: application/http; msgtype=response
+Content-Length: 59
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+
+<html>hi</html>
+
+WARC/1.0
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:da37c86a-1ffa-473e-a3a2-8eb774c59bd8>
+WARC-Target-URI: https://example.test/img.png
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Payload-Digest: sha1:U6XESHDKCEJEDH6GPGVCAYYA3N74Q35A
+WARC-Block-Digest: sha1:VUCX6IJWPIKBE6FPILBFITEHS635HJKP
+Content-Type: application/http; msgtype=response
+Content-Length: 52
+
+HTTP/1.1 200 OK
+Content-Type: image/png
+
+‰PNG....
+
+WARC/1.0
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:914baa35-9dc3-4db4-9055-ed9ce33b8d15>
+WARC-Target-URI: https://cdn.example.net/app.js
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Payload-Digest: sha1:OYTS3RH26ZQHGNYR6WGHG2BQ2JYVT62V
+WARC-Block-Digest: sha1:HJA24O2MCTI6L6YLY4CEV4DU5IBMWNGE
+Content-Type: application/http; msgtype=response
+Content-Length: 56
+
+HTTP/1.1 404 Not Found
+Content-Type: text/plain
+
+nope
+
+WARC/1.0
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:d8ebcf77-3899-44b2-9566-e98ecbc3b293>
+WARC-Target-URI: https://example.test/
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Payload-Digest: sha1:3I42H3S6NNFQ2MSVX7XZKYAYSCX5QBYJ
+WARC-Block-Digest: sha1:B2JWJUZH4DGIHDAFQ63YUVQMUNBVTRLL
+Content-Type: application/http; msgtype=request
+Content-Length: 38
+
+GET / HTTP/1.1
+Host: example.test
+
+
+
+WARC/1.0
+WARC-Type: resource
+WARC-Record-ID: <urn:uuid:b2ed6909-2589-4ac7-94ee-406c4afb121b>
+WARC-Target-URI: https://example.test/robots.txt
+WARC-Date: 2026-12-10T21:31:18Z
+WARC-Payload-Digest: sha1:IIZFDVZCUU4WN24TNDDFX7IUWOLESEC5
+WARC-Block-Digest: sha1:IIZFDVZCUU4WN24TNDDFX7IUWOLESEC5
+Content-Type: text/plain
+Content-Length: 13
+
+User-agent: *
+
