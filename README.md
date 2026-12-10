@@ -81,6 +81,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **mbox mailboxes** | message count, date range, distinct senders and recipients, top senders and attachment counts (bodies and subjects are not shown) |
 | **Internet shortcuts** (.url, .webloc) | target, scheme and host, and findings for file/javascript schemes, UNC targets, remote icons that leak Windows credentials, and embedded credentials |
 | **WARC web archives** (.warc, .warc.gz) | record types, hosts captured, HTTP status classes, crawler software, capture dates and content size |
+| **DjVu** (.djvu, .djv) | single or multi-page, page size, dpi, rotation, layers present (mask, background, text, annotations) |
 | **MIDI files** | format, tracks and names, timing, tempo and tempo changes, time signature, key, duration and note counts |
 | **RTF documents** | title, author, company, dates, page and word counts, generator, and findings for embedded objects, remote templates and auto-updating links (body text is not read) |
 | **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
