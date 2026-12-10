@@ -71,6 +71,7 @@ mod ole;
 mod packages;
 mod pdf;
 mod pe;
+mod pehash;
 mod plist;
 mod sqlite;
 mod svg;

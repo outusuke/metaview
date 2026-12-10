@@ -128,6 +128,8 @@ fn finish(pe: PE, data: &[u8], mut s: Section, hd: Section, mut hints: Vec<Strin
     dep.list("Imported functions", pe.imports.iter().map(|i| format!("{}!{}", i.dll, i.name)).collect());
     dep.list("Exported functions", pe.exports.iter().filter_map(|e| e.name.map(String::from)).collect());
     out.push(dep);
+    let imports: Vec<(String, String, Option<u16>)> = pe.imports.iter().map(|i| (i.dll.to_string(), i.name.to_string(), if i.name.starts_with("ORDINAL ") { Some(i.ordinal) } else { None })).collect();
+    out.extend(super::pehash::sections(data, &imports));
     let mut ls = Section::new("Sections");
     ls.list("Section table", sec_rows);
     out.push(ls);
