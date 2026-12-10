@@ -77,6 +77,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Camera RAW** (DNG, CR2, ORF, RW2, RAF, Nikon/Sony TIFF-based) | camera, DNG version, sensor resolution, bit depth, layout and compression, embedded previews, plus EXIF and GPS |
 | **FLV / MPEG transport streams** (.flv, .ts, .m2ts) | FLV codecs, tag counts and the onMetaData fields; TS programs, elementary streams, service name and provider, PCR-span duration (slightly short of the full length) and bitrate |
 | **PE fingerprints** | import hash (imphash, matches pefile) and the decoded Rich header: build tool ids, builds and counts, newest toolchain, and whether the header checksum is intact |
+| **.DS_Store** | the item names Finder remembered (including deleted ones), icon positions, comments and view settings, with a privacy note |
 | **MIDI files** | format, tracks and names, timing, tempo and tempo changes, time signature, key, duration and note counts |
 | **RTF documents** | title, author, company, dates, page and word counts, generator, and findings for embedded objects, remote templates and auto-updating links (body text is not read) |
 | **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
