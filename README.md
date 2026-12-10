@@ -75,6 +75,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Terraform / OpenTofu state** (.tfstate) | versions, serial, resource and instance counts by type, providers, outputs, and plain-text secret attributes by name (values are never shown) |
 | **Image extras** (JPEG, PNG, WebP) | ICC colour profile, IPTC caption and credit fields, JPEG comments, PNG text chunks including AI generation settings (Stable Diffusion, ComfyUI), and C2PA content-credential markers |
 | **Camera RAW** (DNG, CR2, ORF, RW2, RAF, Nikon/Sony TIFF-based) | camera, DNG version, sensor resolution, bit depth, layout and compression, embedded previews, plus EXIF and GPS |
+| **FLV / MPEG transport streams** (.flv, .ts, .m2ts) | FLV codecs, tag counts and the onMetaData fields; TS programs, elementary streams, service name and provider, PCR-span duration (slightly short of the full length) and bitrate |
 | **MIDI files** | format, tracks and names, timing, tempo and tempo changes, time signature, key, duration and note counts |
 | **RTF documents** | title, author, company, dates, page and word counts, generator, and findings for embedded objects, remote templates and auto-updating links (body text is not read) |
 | **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
