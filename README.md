@@ -94,6 +94,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
+| **DDS, ICNS, Netpbm, PCX** | DDS size, mip levels, compression and cube/volume flags; ICNS icon sizes and encodings; PBM/PGM/PPM/PAM size, depth and comment; PCX size, bit depth and dpi |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
 | **ISO 9660** | volume label, publisher, dates, Joliet, El Torito boot platforms, file list |
