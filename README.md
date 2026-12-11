@@ -86,6 +86,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Windows event logs** (.evtx) | format version, record count, oldest and newest record time, dirty/full state, header checksum |
 | **Windows Prefetch** (.pf) | program, run count, last run times, volumes and files loaded (Windows 10 compressed files are identified only) |
 | **AVI** (.avi) | frame size and rate, duration, video and audio codecs, metadata, OpenDML |
+| **MPEG program streams** (.mpg, .mpeg, .vob) | MPEG-1 or MPEG-2, video size and frame rate, MPEG audio streams, DVD navigation packs, timestamp span |
+| **Ogg video** (.ogv) | Theora, VP8 and other tracks, picture size, frame rate, audio parameters, duration, tags |
 | **ASF / Windows Media** (.wmv, .wma, .asf) | duration, bitrate, streams and codecs, tags, DRM flag |
 | **MIDI files** | format, tracks and names, timing, tempo and tempo changes, time signature, key, duration and note counts |
 | **RTF documents** | title, author, company, dates, page and word counts, generator, and findings for embedded objects, remote templates and auto-updating links (body text is not read) |
