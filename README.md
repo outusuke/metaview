@@ -22,6 +22,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **X.509 certificates / PEM** (.pem .crt .cer .der) | subject, issuer, validity, algorithms and key size, CA flag, alternative names, fingerprints, private-key presence |
 | **SQLite** | page size, encoding, journal mode, user version, application ID, writing SQLite version |
 | **Legacy Office (.doc / .xls; .ppt untested)** | title, author, dates, application, company, macros, embedded objects, encryption |
+| **Outlook messages** (.msg) | class, subject, sender, recipients, sent and received times, flags, body kinds and sizes, attachment names and sizes (never the body text) |
 | **.torrent** | name, info hash, trackers, web seeds, file list and sizes, private flag, creator, dates |
 | **SVG** | size, title, description, script / event-handler / foreignObject / external-reference counts |
 | **Microsoft Cabinet (.cab)** | cabinet set, folders, compression, file list with dates, path-traversal / absolute names |
@@ -122,6 +123,7 @@ Download the tarball for your architecture from the Releases page and run:
 - an app menu entry and "Open With" association (`$XDG_DATA_HOME/applications`)
 - a right-click script for Nautilus and Nemo ("Scripts > Inspect with MetaView")
 - a right-click service menu for Dolphin
+- a "MetaView" group in the Nautilus Properties dialog (Nautilus 43 or newer, needs the `nautilus-python` package; run `nautilus -q` afterwards). It is fed by `metaview --dump --summary --json FILE`, which prints only the format-specific details and skips the general file facts and hashes
 
 Thunar and other file managers: use "Open With". `metaview --uninstall` removes everything `--install` created.
 

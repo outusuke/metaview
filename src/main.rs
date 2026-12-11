@@ -153,11 +153,12 @@ impl Ui {
     }
 }
 
-const USAGE: &str = "usage: metaview [FILE]\n       metaview --dump [--json] FILE...\n       metaview --install | --uninstall\n       metaview --version\n";
+const USAGE: &str = "usage: metaview [FILE]\n       metaview --dump [--summary] [--json] FILE...\n       metaview --install | --uninstall\n       metaview --version\n";
 
 fn dump(args: &[String]) -> glib::ExitCode {
     let json = args.iter().any(|a| a == "--json");
-    let paths: Vec<&String> = args.iter().filter(|a| *a != "--json").collect();
+    let summary = args.iter().any(|a| a == "--summary");
+    let paths: Vec<&String> = args.iter().filter(|a| *a != "--json" && *a != "--summary").collect();
     if paths.is_empty() {
         eprint!("{USAGE}");
         return glib::ExitCode::from(2);
@@ -165,7 +166,7 @@ fn dump(args: &[String]) -> glib::ExitCode {
     let mut out = std::io::stdout().lock();
     let mut failed = false;
     for (i, p) in paths.iter().enumerate() {
-        let res = analyze::analyze(Path::new(p));
+        let res = if summary { analyze::summarize(Path::new(p)) } else { analyze::analyze(Path::new(p)) };
         failed |= res.is_err();
         let text = match (&res, json) {
             (Ok(r), true) => format!("{}\n", r.to_json(p)),

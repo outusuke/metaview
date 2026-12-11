@@ -5,6 +5,7 @@
 //! Nautilus:      $XDG_DATA_HOME/nautilus/scripts/Inspect with MetaView
 //! Nemo:          $XDG_DATA_HOME/nemo/scripts/Inspect with MetaView
 //! Dolphin:       $XDG_DATA_HOME/kio/servicemenus/metaview.desktop
+//! Properties:    $XDG_DATA_HOME/nautilus-python/extensions/metaview_properties.py (needs nautilus-python)
 
 use std::{
     env, fs, io,
@@ -15,6 +16,7 @@ use std::{
 
 const BIN: &str = "metaview";
 const SCRIPT_NAME: &str = "Inspect with MetaView";
+const PROPERTIES_EXTENSION: &str = include_str!("../data/nautilus/metaview_properties.py");
 
 const MIMES: &[&str] = &[
     "application/octet-stream",
@@ -63,6 +65,7 @@ struct Paths {
     nautilus: PathBuf,
     nemo: PathBuf,
     dolphin: PathBuf,
+    properties: PathBuf,
 }
 
 impl Paths {
@@ -74,6 +77,7 @@ impl Paths {
             nautilus: data.join("nautilus/scripts").join(SCRIPT_NAME),
             nemo: data.join("nemo/scripts").join(SCRIPT_NAME),
             dolphin: data.join("kio/servicemenus/metaview.desktop"),
+            properties: data.join("nautilus-python/extensions/metaview_properties.py"),
         })
     }
 }
@@ -178,6 +182,8 @@ pub fn install() -> io::Result<()> {
     write(&p.nautilus, &script, 0o755)?;
     write(&p.nemo, &script, 0o755)?;
     write(&p.dolphin, &dolphin_entry(&exec), 0o755)?;
+    write(&p.properties, PROPERTIES_EXTENSION, 0o644)?;
+    eprintln!("note: the Nautilus Properties extension needs the nautilus-python package; restart Nautilus with `nautilus -q`");
     refresh_desktop_db(p.desktop.parent().expect("desktop path has a parent"));
 
     let on_path = env::var_os("PATH")
@@ -191,7 +197,7 @@ pub fn install() -> io::Result<()> {
 
 pub fn uninstall() -> io::Result<()> {
     let p = Paths::new()?;
-    for f in [&p.bin, &p.desktop, &p.nautilus, &p.nemo, &p.dolphin] {
+    for f in [&p.bin, &p.desktop, &p.nautilus, &p.nemo, &p.dolphin, &p.properties] {
         remove(f)?;
     }
     refresh_desktop_db(p.desktop.parent().expect("desktop path has a parent"));

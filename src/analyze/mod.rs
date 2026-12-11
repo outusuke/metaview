@@ -290,7 +290,12 @@ fn hashes(path: &Path) -> Section {
     h
 }
 
-pub fn analyze(path: &Path) -> Result<Report, String> {
+pub fn analyze(path: &Path) -> Result<Report, String> { run(path, false) }
+
+/// Format-specific details only: no general file facts and no hashing, so it stays fast on large files.
+pub fn summarize(path: &Path) -> Result<Report, String> { run(path, true) }
+
+fn run(path: &Path, summary: bool) -> Result<Report, String> {
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let len = file.metadata().map_err(|e| e.to_string())?.len();
     // mmap of an empty file fails; a file truncated while mapped can SIGBUS.
@@ -298,8 +303,8 @@ pub fn analyze(path: &Path) -> Result<Report, String> {
     let data: &[u8] = map.as_deref().unwrap_or(&[]);
     let kind = detect(&data);
     let kl = label(kind, &data);
-    let mut sections = generic(path, &data, kl)?;
-    sections.push(hashes(path));
+    let mut sections = if summary { Vec::new() } else { generic(path, &data, kl)? };
+    if !summary { sections.push(hashes(path)); }
 
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<Section>, String> {
         Ok(match kind {
@@ -608,6 +613,16 @@ mod tests {
     #[test]
     fn missing_file_is_an_error() {
         assert!(analyze(Path::new("/nonexistent/metaview-test")).is_err());
+    }
+
+    #[test]
+    fn summary_skips_general_facts_and_hashes() {
+        let p = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/analyze/testdata/clip_mpeg4.avi"));
+        let r = summarize(p).unwrap();
+        assert_eq!(r.kind, "AVI video");
+        assert!(r.sections.iter().all(|s| s.title != "General" && s.title != "Hashes"));
+        assert!(r.sections.iter().any(|s| s.title == "AVI"));
+        assert!(analyze(p).unwrap().sections.iter().any(|s| s.title == "Hashes"));
     }
 
     #[test]

@@ -61,12 +61,80 @@ pub fn kind_label(d: &[u8]) -> &'static str {
     else if has("/Workbook") || has("/Book") { "Excel 97-2003 workbook" }
     else if has("/PowerPoint Document") { "PowerPoint 97-2003 presentation" }
     else if has("/EncryptedPackage") { "Encrypted Office document (OOXML)" }
+    else if has("/__properties_version1.0") { "Outlook message (.msg)" }
     else { "OLE compound file" }
+}
+
+fn msg_text(cf: &mut CompoundFile<Cursor<&[u8]>>, base: &str, tag: &str) -> Option<String> {
+    let clean = |s: String| s.chars().filter(|c| !c.is_control()).take(300).collect::<String>();
+    if let Some(b) = read(cf, &format!("{base}/__substg1.0_{tag}001F")) {
+        let w: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        return Some(clean(String::from_utf16_lossy(&w)));
+    }
+    read(cf, &format!("{base}/__substg1.0_{tag}001E")).map(|b| clean(b.iter().map(|&c| c as char).collect()))
+}
+
+fn stream_len(cf: &CompoundFile<Cursor<&[u8]>>, p: &str) -> Option<u64> { cf.entry(p).ok().map(|e| e.len()) }
+
+fn outlook(cf: &mut CompoundFile<Cursor<&[u8]>>, paths: &[String]) -> Vec<Section> {
+    let mut s = Section::new("Outlook message");
+    let class = msg_text(cf, "", "001A");
+    if let Some(c) = &class { s.kv("Message class", c); }
+    if let Some(c) = &class { if c.contains("SMIME") || c.contains(".Secure") { s.kv("Signed or encrypted", "yes (S/MIME message class)"); } }
+    for (k, tag) in [("Subject", "0037")] { if let Some(v) = msg_text(cf, "", tag) { s.kv(k, v); } }
+    let (name, mail) = (msg_text(cf, "", "0C1A"), msg_text(cf, "", "5D01").or_else(|| msg_text(cf, "", "0C1F")));
+    match (name, mail) {
+        (Some(n), Some(m)) if !m.is_empty() => { s.kv("From", format!("{n} <{m}>")); }
+        (Some(n), _) => { s.kv("From", n); }
+        _ => {}
+    }
+    if let Some(v) = msg_text(cf, "", "0E04") { s.kv("To (display)", v); }
+    if let Some(v) = msg_text(cf, "", "0E03") { s.kv("Cc (display)", v); }
+    if let Some(b) = read(cf, "/__properties_version1.0") {
+        for i in 0..(b.len().saturating_sub(32) / 16).min(500) {
+            let o = 32 + i * 16;
+            let (Some(tag), Some(v)) = (le32(&b, o), le64(&b, o + 8)) else { break };
+            match tag {
+                0x0039_0040 => { if let Some(t) = filetime(v as i64) { s.kv("Sent", t); } }
+                0x0E06_0040 => { if let Some(t) = filetime(v as i64) { s.kv("Received", t); } }
+                0x0E07_0003 => { let f = v as u32; s.kv("Flags", [(1, "read"), (8, "unsent draft"), (0x10, "has attachments")].iter().filter(|(m, _)| f & m != 0).map(|(_, n)| *n).collect::<Vec<_>>().join(", ")); }
+                _ => {}
+            }
+        }
+    }
+    let body = |n: &str| stream_len(cf, &format!("/__substg1.0_{n}"));
+    let mut parts = Vec::new();
+    if let Some(n) = body("1000001F").or_else(|| body("1000001E")) { parts.push(format!("plain text ({})", human_size(n))); }
+    if let Some(n) = body("10130102") { parts.push(format!("HTML ({})", human_size(n))); }
+    if let Some(n) = body("10090102") { parts.push(format!("compressed RTF ({})", human_size(n))); }
+    s.kv("Body", if parts.is_empty() { "none".to_string() } else { parts.join(", ") });
+    s.kv("Transport headers", yn(cf.exists("/__substg1.0_007D001F") || cf.exists("/__substg1.0_007D001E")));
+    let dirs = |pre: &str| { let mut v: Vec<String> = paths.iter().filter(|p| p.starts_with(pre) && !p[1..].contains('/')).cloned().collect(); v.sort(); v.truncate(200); v };
+    let mut rec = Vec::new();
+    for p in dirs("/__recip_version1.0_#") {
+        let n = msg_text(cf, &p, "3001").unwrap_or_default();
+        let a = msg_text(cf, &p, "39FE").or_else(|| msg_text(cf, &p, "3003")).unwrap_or_default();
+        let ty = read(cf, &format!("{p}/__properties_version1.0")).and_then(|b| (0..(b.len().saturating_sub(8) / 16).min(100)).find_map(|i| (le32(&b, 8 + i * 16)? == 0x0C15_0003).then(|| le32(&b, 16 + i * 16)).flatten())).map(|t| match t { 1 => "To", 2 => "Cc", 3 => "Bcc", _ => "?" }).unwrap_or("?");
+        rec.push(if a.is_empty() { format!("{n} ({ty})") } else { format!("{n} <{a}> ({ty})") });
+    }
+    s.list("Recipients", cap(rec, 50));
+    let mut att = Vec::new();
+    for p in dirs("/__attach_version1.0_#") {
+        let n = msg_text(cf, &p, "3707").or_else(|| msg_text(cf, &p, "3704")).unwrap_or_else(|| "(unnamed)".into());
+        let mime = msg_text(cf, &p, "370E").unwrap_or_default();
+        let size = stream_len(cf, &format!("{p}/__substg1.0_37010102"));
+        let embedded = paths.iter().any(|q| q.starts_with(&format!("{p}/__substg1.0_3701000D")));
+        let detail = [if embedded { Some("embedded message".to_string()) } else { None }, (!mime.is_empty()).then_some(mime), size.map(human_size)].into_iter().flatten().collect::<Vec<_>>().join(", ");
+        att.push(if detail.is_empty() { n } else { format!("{n} ({detail})") });
+    }
+    s.list("Attachments", cap(att, 100));
+    vec![s]
 }
 
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     let mut cf = CompoundFile::open(Cursor::new(d)).map_err(|e| e.to_string())?;
     let paths: Vec<String> = cf.walk().map(|e| e.path().to_string_lossy().into_owned()).collect();
+    if paths.iter().any(|p| p == "/__properties_version1.0") { return Ok(outlook(&mut cf, &paths)); }
     let mut s = Section::new("Document properties");
     if let Some(b) = read(&mut cf, "/\u{5}SummaryInformation") {
         for (id, v) in propset(&b) {
@@ -121,7 +189,33 @@ mod tests {
     }
 
     #[test]
+    fn outlook_message_matches_extract_msg() {
+        let d = include_bytes!("testdata/mail_note.msg");
+        assert_eq!(kind_label(d), "Outlook message (.msg)");
+        let s = parse(d).unwrap();
+        let v = |k: &str| match s[0].rows.iter().find(|(r, _)| r == k || r.starts_with(&format!("{k} ("))).map(|(_, v)| v) {
+            Some(Value::Text(t)) => t.clone(),
+            Some(Value::List(l)) => l.join(" | "),
+            o => panic!("{k}: {o:?}"),
+        };
+        assert_eq!(v("Message class"), "IPM.Note");
+        assert_eq!(v("Subject"), "Quarterly report draft");
+        assert_eq!(v("From"), "Alex Example <alex@example.test>");
+        assert_eq!(v("Sent"), fmt_unix(1796000000));
+        assert_eq!(v("Flags"), "read, has attachments");
+        assert_eq!(v("Recipients"), "Sam Sample <sam@example.test> (To) | Pat Placeholder <pat@example.test> (Cc)");
+        assert_eq!(v("Attachments"), "report.pdf (application/pdf, 2.00 KiB) | notes.txt (text/plain, 300 B)");
+        assert!(v("Body").starts_with("plain text") && v("Body").contains("HTML"));
+        assert!(!s[0].rows.iter().any(|(_, x)| format!("{x:?}").contains("draft is attached")));
+    }
+
+    #[test]
     fn damaged_files_never_panic() {
+        let m = include_bytes!("testdata/mail_note.msg");
+        for cut in (0..m.len()).step_by(331) { let _ = parse(&m[..cut]); }
+        let mut bad = m.to_vec();
+        for i in (512..bad.len()).step_by(13) { bad[i] ^= 0x55; }
+        let _ = parse(&bad);
         let d = include_bytes!("testdata/legacy_test.doc");
         for cut in [8, 600, 2000, d.len() / 2] { let _ = parse(&d[..cut]); let _ = kind_label(&d[..cut]); }
         let mut bad = d.to_vec();
