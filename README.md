@@ -92,6 +92,8 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **ASF / Windows Media** (.wmv, .wma, .asf) | duration, bitrate, streams and codecs, tags, DRM flag |
 | **MIDI files** | format, tracks and names, timing, tempo and tempo changes, time signature, key, duration and note counts |
 | **RTF documents** | title, author, company, dates, page and word counts, generator, and findings for embedded objects, remote templates and auto-updating links (body text is not read) |
+| **PostScript / EPS** (.ps, .eps) | DSC header: title, creator, date, pages, bounding box and paper size, fonts, DOS EPS preview |
+| **TeX DVI** (.dvi) | page count, generator comment, largest page content, magnification, fonts |
 | **Kubernetes** (kubeconfig, YAML manifests) | clusters, contexts and credential methods; resource kinds, namespaces, images, and risks such as privileged containers, host mounts, floating tags and secrets (values never shown) |
 | **GitHub Actions / Docker Compose** | triggers, jobs, runners, actions used, secrets referenced; services, images, volumes; findings such as unpinned actions, script injection, pull_request_target, privileged containers, host mounts and hardcoded secret variables |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
