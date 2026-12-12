@@ -13,7 +13,8 @@ on:
         type: string
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  # dispatch input may come without the v prefix
+  TAG: ${{ inputs.tag && (startsWith(inputs.tag, 'v') && inputs.tag || format('v{0}', inputs.tag)) || github.ref_name }}
 
 jobs:
   build:
