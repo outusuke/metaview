@@ -39,6 +39,11 @@ pub fn parse(data: &[u8]) -> Result<Vec<Section>, String> {
     s.kv("Type", header::et_to_str(h.e_type));
     s.kv("Machine", header::machine_to_str(h.e_machine));
     s.kv("OS/ABI", osabi(h.e_ident[header::EI_OSABI]));
+    if h.e_type == header::ET_CORE {
+        let mut v = vec![s];
+        v.extend(super::elfcore::sections(data));
+        return Ok(v);
+    }
     s.kv("Entry point", format!("{:#x}", h.e_entry));
     s.kv("Program headers", h.e_phnum);
     s.kv("Section headers", h.e_shnum);

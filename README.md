@@ -6,6 +6,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 |---|---|
 | **Any file** | MIME type, size, permissions, owner, timestamps (incl. birth time), entropy, MD5 / SHA-1 / SHA-256 |
 | **Linux ELF** | class, arch, ABI, interpreter, SONAME, RPATH/RUNPATH, build-id, compiler, PIE / NX / RELRO / canary / FORTIFY / stripped, needed libs, imported + exported symbols, segments, sections with entropy, Go / Rust / UPX hints |
+| **Linux core dumps** (ELF CORE) | program, signal and fault address, instruction and stack pointers, thread count, memory size, mapped files (memory and arguments are never shown) |
 | **AppImage** | ELF info + embedded SquashFS header |
 | **Windows PE** (.exe .dll .sys) | machine, subsystem, compile time, PDB path/GUID, ASLR / DEP / CFG, Authenticode image-hash, signature, nested-signature and RFC 3161 timestamp verification (no chain check) + certificates, version info, imports/exports, sections with entropy, packer & .NET hints |
 | **Mach-O** (incl. universal) | per-arch CPU, file type, UUID, code signature, encryption, min OS, PIE flags, linked libs, rpaths, segments, exports |
