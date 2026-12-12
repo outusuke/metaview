@@ -134,6 +134,8 @@ Download the tarball for your architecture from the Releases page and run:
 
 Thunar and other file managers: use "Open With". `metaview --uninstall` removes everything `--install` created.
 
+To publish a release, do any one of these: push a tag such as `v0.2.0`; create a release with a new `v` tag on the GitHub Releases page; or open the Actions tab, pick the build workflow, choose Run workflow and enter the tag. The workflow attaches the tarballs to the release, creating it if it does not exist.
+
 Release binaries are built on Ubuntu 24.04 and need glibc 2.39 or newer, GTK 4.10+ and libadwaita 1.4+. On older systems, build from source.
 
 ## Build
