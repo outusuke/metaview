@@ -1,0 +1,7 @@
+##gff-version 3
+##sequence-region chr1 1 1000
+chr1	test	gene	100	500	.	+	.	ID=g1;Name=a
+chr1	test	mRNA	100	500	.	+	.	ID=t1;Parent=g1
+chr1	test	exon	100	200	.	+	.	Parent=t1
+chr1	test	exon	300	500	.	+	.	Parent=t1
+chr2	test	gene	10	90	.	-	.	ID=g2

@@ -88,6 +88,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **DICOM** (.dcm) | modality, scanner, image size and bit depth, transfer syntax, de-identification flag; patient name, ID, birth date and similar fields are listed as present, never by value |
 | **NIfTI** (.nii, .nii.gz) | version, dimensions, voxel size and units, data type, orientation codes, description |
 | **Stata datasets** (.dta) | format, variable names and types, labels, observation count, save time (data values are never read) |
+| **Bioinformatics** (.fasta, .fastq, .sam, .bam, .vcf, .gff3) | sequence and read counts, lengths, GC content, N50, mean quality, references, read groups, programs, sample names, variant and feature counts (sequences and genotypes are never listed) |
 | **DjVu** (.djvu, .djv) | single or multi-page, page size, dpi, rotation, layers present (mask, background, text, annotations) |
 | **Windows event logs** (.evtx) | format version, record count, oldest and newest record time, dirty/full state, header checksum |
 | **Windows Prefetch** (.pf) | program, run count, last run times, volumes and files loaded (Windows 10 compressed files are identified only) |

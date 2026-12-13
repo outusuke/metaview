@@ -35,7 +35,7 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     let v2 = b[4..8] == *b"n+2\0" && b.len() >= 540;
     let le = if v2 { u32::from_le_bytes(b[..4].try_into().unwrap()) == 540 } else { u32::from_le_bytes(b[..4].try_into().unwrap()) == 348 };
     let u16_ = |o: usize| { let a: [u8; 2] = b[o..o + 2].try_into().unwrap(); if le { u16::from_le_bytes(a) } else { u16::from_be_bytes(a) } };
-    let i64_ = |o: usize| { let a: [u8; 8] = b[o..o + 8].try_into().unwrap(); (if le { i64::from_le_bytes(a) } else { i64::from_be_bytes(a) }) };
+    let i64_ = |o: usize| { let a: [u8; 8] = b[o..o + 8].try_into().unwrap(); if le { i64::from_le_bytes(a) } else { i64::from_be_bytes(a) } };
     let f32_ = |o: usize| { let a: [u8; 4] = b[o..o + 4].try_into().unwrap(); if le { f32::from_le_bytes(a) } else { f32::from_be_bytes(a) } };
     let f64_ = |o: usize| { let a: [u8; 8] = b[o..o + 8].try_into().unwrap(); if le { f64::from_le_bytes(a) } else { f64::from_be_bytes(a) } };
     let mut s = Section::new("NIfTI");
