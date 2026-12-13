@@ -102,6 +102,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **DDS, ICNS, Netpbm, PCX** | DDS size, mip levels, compression and cube/volume flags; ICNS icon sizes and encodings; PBM/PGM/PPM/PAM size, depth and comment; PCX size, bit depth and dpi |
+| **TIFF structure, GeoTIFF, OME-TIFF, BigTIFF** | page count, compression, layout, resolution; GeoTIFF CRS (EPSG codes), pixel size and extent, no-data value; OME dimensions and pixel type; BigTIFF files, previously unrecognised |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
 | **ISO 9660** | volume label, publisher, dates, Joliet, El Torito boot platforms, file list |

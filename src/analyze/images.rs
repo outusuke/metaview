@@ -7,6 +7,7 @@ use std::io::Cursor;
 fn le16(d: &[u8], o: usize) -> Option<u16> { d.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]])) }
 
 pub fn sniff(d: &[u8]) -> Option<ImageType> {
+    if super::tiff::is_bigtiff(d) { return Some(ImageType::Tiff) }
     let t = imagesize::image_type(d).ok()?;
     match t {
         ImageType::Png | ImageType::Jpeg | ImageType::Gif | ImageType::Webp | ImageType::Tiff => Some(t),
@@ -107,11 +108,12 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     img.kv("Format", label(ty));
     match imagesize::blob_size(d) {
         Ok(sz) => { img.kv("Dimensions", format!("{} × {}", sz.width, sz.height)); }
-        Err(e) => { img.kv("Dimensions", format!("unreadable ({e})")); }
+        Err(e) => { match super::tiff::dims(d) { Some((w, h)) => img.kv("Dimensions", format!("{w} × {h}")), None => img.kv("Dimensions", format!("unreadable ({e})")) }; }
     }
     let mut out = vec![img];
     out.extend(exif_sections(d));
     out.extend(super::imgextra::sections(d));
+    if ty == ImageType::Tiff { out.extend(super::tiff::sections(d)); }
     if let Some((len, items)) = xmp_items(d) {
         let mut m = Section::new("Embedded metadata");
         m.kv("XMP packet", format!("{len} bytes"));

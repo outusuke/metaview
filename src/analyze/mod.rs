@@ -62,6 +62,7 @@ mod oggvideo;
 mod evtx;
 mod postscript;
 mod prefetch;
+mod tiff;
 mod warc;
 mod zim;
 mod shortcut;
