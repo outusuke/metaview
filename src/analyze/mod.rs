@@ -34,6 +34,7 @@ mod kdbx;
 mod cad;
 mod bio;
 mod calendar;
+mod comics;
 mod geo;
 mod gitfiles;
 mod javaclass;
@@ -63,6 +64,7 @@ mod mpegps;
 mod nifti;
 mod oggvideo;
 mod evtx;
+mod playlist;
 mod postscript;
 mod prefetch;
 mod stata;
@@ -78,6 +80,7 @@ mod kube;
 mod lnk;
 mod mesh3d;
 mod mbox;
+mod mobi;
 mod midi;
 mod netcdf;
 mod matfile;
@@ -114,14 +117,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Avro, Orc, GitFile, Email, Container, Manifest, Lockfile, Sbom, Arrow, Har, ExtFs, LinuxFs, Fits, Mat, NetCdf, Mesh, Cad, Profile, Tzif, Gettext, Vpn, Cred, Reg, TfState, Kube, CiCfg, RawCam, Midi, Rtf, Flv, Ts, DsStore, Mbox, Shortcut, Warc, Djvu, Evtx, Prefetch, Avi, Asf, ImgMisc, MpegPs, OggVideo, AudioMisc, PostScript, Dvi, Gis, Zim, Bio, Dicom, Nifti, Stata, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
+enum Kind { Elf, Pe, MachO, Apk, Aab, Ipa, SplitBundle, Msix, MsixBundle, Audio, Video, Font, Epub, Msi, Ole, Cert, Sqlite, Torrent, Svg, Cab, Wasm, WebExt, Xar, Dmg, Lnk, Flatpak, DiskImage, MlModel, Netcap, AppEntry, SshKey, Kdbx, PyData, Pgp, Onnx, Notebook, Calendar, Geo, Keystore, Pyc, Subtitle, UnixArchive, Parquet, Avro, Orc, GitFile, Email, Container, Manifest, Lockfile, Sbom, Arrow, Har, ExtFs, LinuxFs, Fits, Mat, NetCdf, Mesh, Cad, Profile, Tzif, Gettext, Vpn, Cred, Reg, TfState, Kube, CiCfg, RawCam, Midi, Rtf, Flv, Ts, DsStore, Mbox, Shortcut, Warc, Djvu, Evtx, Prefetch, Avi, Asf, ImgMisc, MpegPs, OggVideo, AudioMisc, PostScript, Dvi, Gis, Zim, Bio, Comic, Icc, Playlist, Mobi, Dicom, Nifti, Stata, Tar, Gzip, Xz, Zstd, SevenZ, Rar, Iso, Pdf, Image, Wheel, Docx, Xlsx, Pptx, Odf, Nupkg, Vsix, Crx, Jar, Zip, Deb, Rpm, SquashFs, JavaClass, Dex, Script, Unknown }
 
 fn label(k: Kind, data: &[u8]) -> &'static str {
     match k {
         Kind::Elf if data.get(8..10) == Some(b"AI") => "AppImage (ELF + SquashFS)",
         Kind::Elf => if data.get(16) == Some(&4) { "Linux core dump" } else { "Linux/Unix ELF binary" }, Kind::Pe => "Windows PE (EXE/DLL/SYS)", Kind::MachO => "macOS/iOS Mach-O",
         Kind::Apk => "Android APK", Kind::Aab => "Android App Bundle (AAB)",
-        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Avro => avro::label(), Kind::Orc => orc::label(), Kind::GitFile => gitfiles::label(data), Kind::Email => email::label(), Kind::Container => container::label(), Kind::Manifest => manifests::label(data), Kind::Lockfile => lockfiles::label(data), Kind::Sbom => sbom::label(data), Kind::Arrow => arrow::label(data), Kind::Har => har::label(), Kind::ExtFs => extfs::label(data), Kind::LinuxFs => linuxfs::label(data), Kind::Fits => fits::label(), Kind::Mat => matfile::label(data), Kind::NetCdf => netcdf::label(data), Kind::Mesh => mesh3d::label(data), Kind::Cad => cad::label(data), Kind::Profile => "Apple provisioning profile", Kind::Tzif => tzif::label(), Kind::Gettext => gettext::label(), Kind::Vpn => vpnconf::label(data), Kind::Cred => credfile::label(data), Kind::Reg => regfile::label(), Kind::TfState => tfstate::label(), Kind::Kube => kube::label(data), Kind::CiCfg => cicfg::label(data), Kind::RawCam => rawcam::label(data), Kind::Midi => midi::label(), Kind::Rtf => rtf::label(), Kind::Flv => streams::label_flv(), Kind::Ts => streams::label_ts(data), Kind::DsStore => dsstore::label(), Kind::Mbox => mbox::label(), Kind::Shortcut => shortcut::label(data), Kind::Warc => warc::label(data), Kind::Djvu => djvu::label(data), Kind::Evtx => evtx::label(data), Kind::Prefetch => prefetch::label(data), Kind::Avi => avi::label(data), Kind::Asf => asf::label(data), Kind::ImgMisc => imgmisc::label(data), Kind::MpegPs => mpegps::label(data), Kind::OggVideo => oggvideo::label(data), Kind::AudioMisc => audiomisc::label(data), Kind::PostScript => postscript::label(data), Kind::Dvi => dvi::label(data), Kind::Gis => gis::label(data), Kind::Zim => zim::label(data), Kind::Bio => bio::label(data), Kind::Dicom => dicom::label(data), Kind::Nifti => nifti::label(data), Kind::Stata => stata::label(data), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
+        Kind::Ipa => "iOS app (IPA)", Kind::SplitBundle => "Android split APK bundle (XAPK/APKS)", Kind::Msix => "MSIX / APPX package", Kind::MsixBundle => "MSIX / APPX bundle", Kind::Pdf => "PDF document", Kind::Audio => audio_label(data), Kind::Video => "Video (MP4 / QuickTime / Matroska / WebM)", Kind::Font => fonts::label(data), Kind::Lnk => "Windows shortcut (.lnk)", Kind::Flatpak => "Flatpak bundle", Kind::DiskImage => diskimg::label(data), Kind::MlModel => mlmodel::label(data), Kind::Netcap => netcap::label(data), Kind::AppEntry => appentry::label(data), Kind::SshKey => sshkey::label(data), Kind::Kdbx => kdbx::label(data), Kind::PyData => pydata::label(data), Kind::Pgp => pgp::label(data), Kind::Onnx => "ONNX model", Kind::Notebook => "Jupyter notebook", Kind::Calendar => calendar::label(data), Kind::Geo => geo::label(data), Kind::Keystore => keystore::label(data), Kind::Pyc => pyc::label(), Kind::Subtitle => subtitle::label(data), Kind::UnixArchive => unixarch::label(data), Kind::Parquet => parquet::label(), Kind::Avro => avro::label(), Kind::Orc => orc::label(), Kind::GitFile => gitfiles::label(data), Kind::Email => email::label(), Kind::Container => container::label(), Kind::Manifest => manifests::label(data), Kind::Lockfile => lockfiles::label(data), Kind::Sbom => sbom::label(data), Kind::Arrow => arrow::label(data), Kind::Har => har::label(), Kind::ExtFs => extfs::label(data), Kind::LinuxFs => linuxfs::label(data), Kind::Fits => fits::label(), Kind::Mat => matfile::label(data), Kind::NetCdf => netcdf::label(data), Kind::Mesh => mesh3d::label(data), Kind::Cad => cad::label(data), Kind::Profile => "Apple provisioning profile", Kind::Tzif => tzif::label(), Kind::Gettext => gettext::label(), Kind::Vpn => vpnconf::label(data), Kind::Cred => credfile::label(data), Kind::Reg => regfile::label(), Kind::TfState => tfstate::label(), Kind::Kube => kube::label(data), Kind::CiCfg => cicfg::label(data), Kind::RawCam => rawcam::label(data), Kind::Midi => midi::label(), Kind::Rtf => rtf::label(), Kind::Flv => streams::label_flv(), Kind::Ts => streams::label_ts(data), Kind::DsStore => dsstore::label(), Kind::Mbox => mbox::label(), Kind::Shortcut => shortcut::label(data), Kind::Warc => warc::label(data), Kind::Djvu => djvu::label(data), Kind::Evtx => evtx::label(data), Kind::Prefetch => prefetch::label(data), Kind::Avi => avi::label(data), Kind::Asf => asf::label(data), Kind::ImgMisc => imgmisc::label(data), Kind::MpegPs => mpegps::label(data), Kind::OggVideo => oggvideo::label(data), Kind::AudioMisc => audiomisc::label(data), Kind::PostScript => postscript::label(data), Kind::Dvi => dvi::label(data), Kind::Gis => gis::label(data), Kind::Zim => zim::label(data), Kind::Bio => bio::label(data), Kind::Comic => comics::label(), Kind::Icc => "ICC colour profile", Kind::Playlist => playlist::label(data), Kind::Mobi => mobi::label(data), Kind::Dicom => dicom::label(data), Kind::Nifti => nifti::label(data), Kind::Stata => stata::label(data), Kind::Epub => "EPUB e-book", Kind::Msi => "Windows Installer (MSI)", Kind::Cert => "X.509 certificate / PEM file", Kind::Sqlite => "SQLite database", Kind::Ole => ole::kind_label(data), Kind::Torrent => "BitTorrent metainfo (.torrent)", Kind::Svg => "SVG image", Kind::Cab => "Microsoft Cabinet (.cab)", Kind::Wasm => "WebAssembly module", Kind::WebExt => "Browser extension (WebExtension)", Kind::Xar => xar::label(data), Kind::Dmg => "Apple disk image (DMG)", Kind::Image => image_label(data), Kind::Tar => "tar archive", Kind::Gzip => "gzip compressed data", Kind::Xz => "xz compressed data", Kind::Zstd => "Zstandard compressed data", Kind::SevenZ => "7-Zip archive", Kind::Rar => "RAR archive", Kind::Iso => "ISO 9660 disc image", Kind::Wheel => "Python wheel",
         Kind::Docx => "Word document (OOXML)", Kind::Xlsx => "Excel workbook (OOXML)", Kind::Pptx => "PowerPoint presentation (OOXML)", Kind::Odf => "OpenDocument file", Kind::Nupkg => "NuGet package",
         Kind::Vsix => "VS Code / Visual Studio extension (VSIX)", Kind::Crx => "Chrome extension (CRX)",
         Kind::Jar => "Java JAR", Kind::Zip => "ZIP archive",
@@ -149,6 +152,9 @@ fn detect(d: &[u8]) -> Kind {
     if zim::sniff(d) { return Kind::Zim; }
     if dicom::sniff(d) { return Kind::Dicom; }
     if bio::sniff(d) { return Kind::Bio; }
+    if mobi::sniff(d) { return Kind::Mobi; }
+    if imgextra::icc_sniff(d) { return Kind::Icc; }
+    if playlist::sniff(d) { return Kind::Playlist; }
     if stata::sniff(d) { return Kind::Stata; }
     if nifti::sniff(d) { return Kind::Nifti; }
     if regfile::sniff(d) { return Kind::Reg; }
@@ -217,6 +223,7 @@ fn detect(d: &[u8]) -> Kind {
             if geo::is_kmz(z.file_names()) { return Kind::Geo; }
             if pydata::is_torch_zip(z.file_names()) || pydata::is_npz(z.file_names()) { return Kind::PyData; }
             if manifest && docs::webext_manifest(&mut z).is_some() { return Kind::WebExt; }
+            if comics::is_comic(z.file_names()) { return Kind::Comic; }
         }
         return Kind::Zip;
     }
@@ -445,6 +452,10 @@ fn run(path: &Path, summary: bool) -> Result<Report, String> {
             Kind::Zim => zim::parse(&data)?,
             Kind::Dicom => dicom::parse(&data)?,
             Kind::Bio => bio::parse(&data)?,
+            Kind::Comic => comics::parse(&data)?,
+            Kind::Icc => imgextra::icc_section(&data).into_iter().collect(),
+            Kind::Playlist => playlist::parse(&data)?,
+            Kind::Mobi => mobi::parse(&data)?,
             Kind::Stata => stata::parse(&data)?,
             Kind::Nifti => nifti::parse(&data)?,
             Kind::Nupkg => docs::nupkg(&data)?,
@@ -626,6 +637,10 @@ mod tests {
         assert!(detect(include_bytes!("testdata/stat_survey118.dta")) == Kind::Stata);
         assert!(detect(include_bytes!("testdata/stat_old114.dta")) == Kind::Stata);
         assert!(detect(include_bytes!("testdata/med_vol.nii")) == Kind::Nifti);
+        assert!(detect(include_bytes!("testdata/cmx_issue.cbz")) == Kind::Comic && detect(include_bytes!("testdata/cmx_plain.cbz")) == Kind::Comic);
+        assert!(detect(include_bytes!("testdata/doc_srgb.icc")) == Kind::Icc);
+        assert!(detect(include_bytes!("testdata/cmx_book.mobi")) == Kind::Mobi && detect(include_bytes!("testdata/cmx_locked.azw3")) == Kind::Mobi);
+        for f in [&include_bytes!("testdata/pl_music.m3u")[..], include_bytes!("testdata/pl_set.pls"), include_bytes!("testdata/pl_master.m3u8"), include_bytes!("testdata/pl_media.m3u8")] { assert!(detect(f) == Kind::Playlist); }
         for f in [&include_bytes!("testdata/bio_seqs.fasta")[..], include_bytes!("testdata/bio_reads.fastq"), include_bytes!("testdata/bio_aln.sam"), include_bytes!("testdata/bio_aln.bam"), include_bytes!("testdata/bio_calls.vcf"), include_bytes!("testdata/bio_feat.gff3")] { assert!(detect(f) == Kind::Bio); }
         assert!(detect(include_bytes!("testdata/med_vol.nii.gz")) == Kind::Nifti);
         for f in [&include_bytes!("testdata/img_misc.dds")[..], include_bytes!("testdata/img_misc.icns"), include_bytes!("testdata/img_misc.ppm"), include_bytes!("testdata/img_misc.pcx")] { assert!(detect(f) == Kind::ImgMisc); }

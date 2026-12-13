@@ -1,0 +1,12 @@
+[playlist]
+NumberOfEntries=3
+File1=/a/one.mp3
+Title1=One
+Length1=100
+File2=http://example.com/s
+Title2=Two
+Length2=-1
+File3=c.ogg
+Title3=Three
+Length3=50
+Version=2

@@ -164,7 +164,7 @@ fn icc_text(p: &[u8], tag: &[u8; 4]) -> Option<String> {
     None
 }
 
-fn icc_section(p: &[u8]) -> Option<Section> {
+pub fn icc_section(p: &[u8]) -> Option<Section> {
     if p.len() < 132 || &p[36..40] != b"acsp" { return None }
     let mut s = Section::new("ICC profile");
     if let Some(d) = icc_text(p, b"desc") { s.kv("Description", d); }
@@ -174,6 +174,8 @@ fn icc_section(p: &[u8]) -> Option<Section> {
     if let Some(c) = icc_text(p, b"cprt") { s.kv("Copyright", c); }
     Some(s)
 }
+
+pub fn icc_sniff(d: &[u8]) -> bool { d.len() >= 132 && &d[36..40] == b"acsp" && u32::from_be_bytes([d[0], d[1], d[2], d[3]]) as usize == d.len() }
 
 #[cfg(test)]
 mod tests {
@@ -216,5 +218,14 @@ mod tests {
     fn plain_images_add_nothing_and_damage_is_safe() {
         assert!(sections(include_bytes!("testdata/img_anim.gif")).is_empty() && sections(b"").is_empty());
         for f in [JPG, PNG] { for cut in 0..f.len() { let _ = sections(&f[..cut]); } let mut b = f.to_vec(); for i in (20..b.len()).step_by(5) { b[i] ^= 0x5a; } let _ = sections(&b); }
+    }
+
+    #[test]
+    fn standalone_profile() {
+        let p = include_bytes!("testdata/doc_srgb.icc");
+        assert!(icc_sniff(p) && !icc_sniff(&p[..200]));
+        let s = icc_section(p).unwrap();
+        assert!(s.rows.iter().any(|(k, v)| k == "Description" && matches!(v, Value::Text(t) if t.starts_with("sRGB IEC61966-2.1"))));
+        assert!(s.rows.iter().any(|(k, v)| k == "Device class" && matches!(v, Value::Text(t) if t == "display")));
     }
 }

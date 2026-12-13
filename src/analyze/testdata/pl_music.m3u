@@ -1,0 +1,8 @@
+#EXTM3U
+#PLAYLIST:Road Trip
+#EXTINF:215,Artist One - First Song
+/home/user/Music/one.mp3
+#EXTINF:180,Artist Two - Second Song
+music/two.flac
+#EXTINF:-1,Radio Stream
+https://radio.example.com/live.mp3
