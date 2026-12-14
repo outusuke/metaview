@@ -108,6 +108,7 @@ mod sqlite;
 mod svg;
 mod torrent;
 mod video;
+mod videometa;
 mod wasm;
 mod xar;
 mod winmsi;

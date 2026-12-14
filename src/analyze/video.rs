@@ -35,7 +35,9 @@ pub fn mp4(d: &[u8]) -> Result<Vec<Section>, String> {
         tracks.push(line);
     }
     s.list("Tracks", tracks);
-    Ok(vec![s])
+    let mut out = vec![s];
+    out.extend(super::videometa::mp4(d));
+    Ok(out)
 }
 
 pub fn matroska(d: &[u8]) -> Result<Vec<Section>, String> {
@@ -59,7 +61,9 @@ pub fn matroska(d: &[u8]) -> Result<Vec<Section>, String> {
         tracks.push(line);
     }
     s.list("Tracks", tracks);
-    Ok(vec![s])
+    let mut out = vec![s];
+    out.extend(super::videometa::matroska(d));
+    Ok(out)
 }
 
 #[cfg(test)]
