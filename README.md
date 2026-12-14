@@ -91,6 +91,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Bioinformatics** (.fasta, .fastq, .sam, .bam, .vcf, .gff3) | sequence and read counts, lengths, GC content, N50, mean quality, references, read groups, programs, sample names, variant and feature counts (sequences and genotypes are never listed) |
 | **HTML, JSON, JSON Lines, XML, CSV and TSV** | HTML title, language, meta tags, Open Graph, counts and external hosts; JSON and XML structure and key names; CSV column names, types and empty counts (cell and JSON values are never shown) |
 | **Markdown, YAML, TOML and INI** | Markdown front matter, headings, words, links, code blocks and tasks; key and section names of config files (values are never shown) |
+| **Windows minidump** (.dmp) | OS version, architecture, crashing exception, address and module, threads, process ID, module names (memory and paths are never shown) |
 | **Comic archives** (.cbz) | page count and format, first page size, ComicInfo.xml series, issue, creators, publisher and date |
 | **Kindle / Mobipocket** (.mobi, .azw, .azw3) | title, author, publisher, ISBN, ASIN, language, format version, DRM flag |
 | **Playlists** (.m3u, .m3u8, .pls, .xspf, HLS) | entry count, titles, total duration; HLS variants, renditions, segments and encryption method (paths and key URIs are not shown) |
