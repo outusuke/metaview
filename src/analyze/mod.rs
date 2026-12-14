@@ -1,3 +1,4 @@
+mod animation;
 mod apk;
 mod apkres;
 mod apksig;
