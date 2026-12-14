@@ -88,6 +88,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **DICOM** (.dcm) | modality, scanner, image size and bit depth, transfer syntax, de-identification flag; patient name, ID, birth date and similar fields are listed as present, never by value |
 | **NIfTI** (.nii, .nii.gz) | version, dimensions, voxel size and units, data type, orientation codes, description |
 | **Stata datasets** (.dta) | format, variable names and types, labels, observation count, save time (data values are never read) |
+| **SPSS and SAS transport** (.sav, .zsav, .xpt) | cases, variables with types and labels, value label counts, code page, creation time, dataset name (data values are never read) |
 | **Bioinformatics** (.fasta, .fastq, .sam, .bam, .vcf, .gff3) | sequence and read counts, lengths, GC content, N50, mean quality, references, read groups, programs, sample names, variant and feature counts (sequences and genotypes are never listed) |
 | **HTML, JSON, JSON Lines, XML, CSV and TSV** | HTML title, language, meta tags, Open Graph, counts and external hosts; JSON and XML structure and key names; CSV column names, types and empty counts (cell and JSON values are never shown) |
 | **Markdown, YAML, TOML and INI** | Markdown front matter, headings, words, links, code blocks and tasks; key and section names of config files (values are never shown) |
