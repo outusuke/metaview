@@ -56,6 +56,7 @@ mod tfstate;
 mod tzif;
 mod vpnconf;
 mod asf;
+mod audiometa;
 mod audiomisc;
 mod avi;
 mod dicom;

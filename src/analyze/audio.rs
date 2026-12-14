@@ -72,11 +72,13 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
         for (k, v) in grouped { s.kv(&k, v.join(" / ")); }
         let pics: Vec<String> = tag.pictures().iter().map(|p| {
             let mime = p.mime_type().map(|m| m.to_string()).unwrap_or_else(|| "unknown type".into());
-            format!("{:?}, {mime}, {} bytes", p.pic_type(), p.data().len())
+            let dims = imagesize::blob_size(p.data()).map(|s| format!("{}×{}, ", s.width, s.height)).unwrap_or_default();
+            format!("{:?}, {mime}, {dims}{} bytes", p.pic_type(), p.data().len())
         }).collect();
         s.list("Pictures", pics);
         out.push(s);
     }
+    out.extend(super::audiometa::sections(d));
     Ok(out)
 }
 

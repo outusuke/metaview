@@ -120,6 +120,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
 | **ISO 9660** | volume label, publisher, dates, Joliet, El Torito boot platforms, file list |
 | **MP3 / FLAC / Ogg (Vorbis, Opus, Speex) / WAV / AIFF / M4A / AAC / APE / Musepack / WavPack** | tags (ID3, Vorbis comments, RIFF INFO, MP4, APE), cover art, duration, bitrate, sample rate, channels |
+| **MP3 and M4A extras** | ID3v2 version and size, ID3v1 and APE tags, CBR or VBR, encoder and gapless delay and padding, ID3 and MP4 chapters, embedded cover art dimensions |
 | **AC-3, E-AC-3, DTS, CAF, AU, VOC, TTA** | codec, sample rate, channel layout, bitrate, duration, CAF tags and AU annotation |
 | **MP4 / MOV / MKV / WebM** | brands or document type, duration, tracks (codec, resolution, frame rate, bitrate, channels, language), title |
 | **MP4 / MOV / MKV extras** | title, artist, date, comment and other tags, chapters, creation time, display rotation, H.264 / HEVC / AV1 profile and level, colour primaries and HDR transfer, audio channels and rate, track languages and handlers; Matroska tags, chapters, attachments, default / forced track flags |
