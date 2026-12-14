@@ -1,0 +1,11 @@
+# sample config
+name: demo
+replicas: 3
+features:
+  - alpha
+  - beta
+db:
+  host: localhost
+  port: 5432
+  password: s3cretvalue
+limits: {cpu: 2, mem: 512}

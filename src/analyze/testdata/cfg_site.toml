@@ -1,0 +1,13 @@
+title = "Demo Site"
+base = "https://example.com"
+debug = false
+
+[server]
+port = 8080
+token = "s3cretvalue"
+
+[[plugins]]
+name = "a"
+
+[[plugins]]
+name = "b"
