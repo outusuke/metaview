@@ -1,0 +1,3 @@
+{"ts":1,"level":"info","msg":"a"}
+{"ts":2,"level":"warn","msg":"b","extra":1}
+{"ts":3,"level":"info","msg":"c"}

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog xmlns="urn:test:cat" xmlns:x="urn:test:x"><book id="1"><title>A</title></book><book id="2"><title>B</title></book><x:note/></catalog>

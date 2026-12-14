@@ -89,6 +89,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **NIfTI** (.nii, .nii.gz) | version, dimensions, voxel size and units, data type, orientation codes, description |
 | **Stata datasets** (.dta) | format, variable names and types, labels, observation count, save time (data values are never read) |
 | **Bioinformatics** (.fasta, .fastq, .sam, .bam, .vcf, .gff3) | sequence and read counts, lengths, GC content, N50, mean quality, references, read groups, programs, sample names, variant and feature counts (sequences and genotypes are never listed) |
+| **HTML, JSON, JSON Lines, XML, CSV and TSV** | HTML title, language, meta tags, Open Graph, counts and external hosts; JSON and XML structure and key names; CSV column names, types and empty counts (cell and JSON values are never shown) |
 | **Comic archives** (.cbz) | page count and format, first page size, ComicInfo.xml series, issue, creators, publisher and date |
 | **Kindle / Mobipocket** (.mobi, .azw, .azw3) | title, author, publisher, ISBN, ASIN, language, format version, DRM flag |
 | **Playlists** (.m3u, .m3u8, .pls, .xspf, HLS) | entry count, titles, total duration; HLS variants, renditions, segments and encryption method (paths and key URIs are not shown) |

@@ -1,0 +1,6 @@
+id,name,score,joined,active,notes
+1,Ann,3.5,2020-01-02,true,"hello, world"
+2,Bob,4,2021-03-04,false,
+3,Cy,,2022-05-06,true,"multi
+line"
+4,Di,7.25,2023-07-08,true,x
