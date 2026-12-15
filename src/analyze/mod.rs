@@ -99,6 +99,7 @@ mod netcap;
 mod lockfiles;
 mod manifests;
 mod mlmodel;
+mod officereview;
 mod ole;
 mod packages;
 mod pdf;

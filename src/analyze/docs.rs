@@ -87,7 +87,9 @@ pub fn ooxml(d: &[u8]) -> Result<Vec<Section>, String> {
     ext.sort();
     ext.dedup();
     sec.list("External relationships", ext);
-    Ok(vec![s, sec])
+    let mut out = vec![s, sec];
+    out.extend(super::officereview::sections(&mut z, &names, main));
+    Ok(out)
 }
 
 pub fn webext_manifest(z: &mut Zip) -> Option<Json> {

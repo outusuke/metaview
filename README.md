@@ -16,6 +16,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **MSIX / APPX** (+ .msixbundle) | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |
 | **Python wheel** | metadata, tags, native extensions, RECORD hash verification |
 | **Office (docx/xlsx/pptx) / OpenDocument** | author, dates, revision, application, hidden sheets, macros, ActiveX, embedded objects, external relationships, signature presence |
+| **Office review and hidden content** | tracked changes with authors and dates, comments and authors, hidden text, editing restrictions, hidden and very hidden sheets with dimensions and formula counts, defined names, external links, data connections, speaker notes, hidden slides, custom property names (text and cell values are never shown) |
 | **.nupkg / .vsix** | id, version, authors, license, dependencies, target frameworks / install targets, signature presence |
 | **Chrome .crx** | extension ID, manifest, permissions, CRX2 (RSA-SHA1) and CRX3 (RSA-SHA256) signature verification |
 | **EPUB** | title, author, publisher, language, identifier, dates, manifest/spine size, scripted content, DRM / signature presence |
