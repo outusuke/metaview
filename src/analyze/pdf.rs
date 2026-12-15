@@ -78,6 +78,9 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
                 }
             }
         }
+        if let Some(pv) = doc.get_encrypted().ok().and_then(|ed| ed.get(b"P").ok()).and_then(|o| o.as_i64().ok()) {
+            for (bit, label) in [(2, "Printing allowed"), (4, "Copying allowed"), (3, "Modifying allowed"), (5, "Annotating allowed")] { e.kv(label, yn(pv & (1 << bit) != 0)); }
+        }
         out.push(e);
     } else if let Some(info) = doc.trailer.get(b"Info").ok().and_then(|o| match o {
         Object::Reference(id) => doc.get_dictionary(*id).ok(),
@@ -98,6 +101,7 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     f.kv("Active content", yn(ACTIVE.iter().any(|a| found.contains_key(a))));
     f.kv("Signature fields", format!("{sigs} (signatures are not verified)"));
     f.list("Found", found.iter().map(|(k, v)| format!("/{k}  ×{v}")).collect());
+    if !enc { out.extend(super::pdfstruct::sections(&doc)); }
     out.insert(0, s);
     out.push(f);
     Ok(out)
@@ -138,6 +142,14 @@ mod tests {
         assert_eq!(text(&l, DOC, "Linearized"), "yes");
         let i = parse(include_bytes!("testdata/pdf_incr.pdf")).unwrap();
         assert_eq!((text(&i, DOC, "Title"), text(&i, DOC, "Revisions")), ("Edited later", "2"));
+    }
+
+    #[test]
+    fn permissions_from_p_value() {
+        let all = parse(include_bytes!("testdata/pdf_enc.pdf")).unwrap();
+        assert_eq!((text(&all, "Encryption", "Printing"), text(&all, "Encryption", "Copying")), ("yes", "yes"));
+        let lim = parse(include_bytes!("testdata/pdf_enc_limited.pdf")).unwrap();
+        assert_eq!((text(&lim, "Encryption", "Printing"), text(&lim, "Encryption", "Copying"), text(&lim, "Encryption", "Modifying")), ("no", "no", "yes"));
     }
 
     #[test]

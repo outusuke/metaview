@@ -113,6 +113,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **GitHub Actions / Docker Compose** | triggers, jobs, runners, actions used, secrets referenced; services, images, volumes; findings such as unpinned actions, script injection, pull_request_target, privileged containers, host mounts and hardcoded secret variables |
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
+| **PDF structure** | page sizes (A4, Letter and so on), fonts and whether embedded, images, bookmarks, attachments, link hosts, form field names and types (values are never read), tagging, language, PDF/A, and print / copy / modify permissions on encrypted files |
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **DDS, ICNS, Netpbm, PCX** | DDS size, mip levels, compression and cube/volume flags; ICNS icon sizes and encodings; PBM/PGM/PPM/PAM size, depth and comment; PCX size, bit depth and dpi |
 | **TIFF structure, GeoTIFF, OME-TIFF, BigTIFF** | page count, compression, layout, resolution; GeoTIFF CRS (EPSG codes), pixel size and extent, no-data value; OME dimensions and pixel type; BigTIFF files, previously unrecognised |

@@ -102,6 +102,7 @@ mod mlmodel;
 mod ole;
 mod packages;
 mod pdf;
+mod pdfstruct;
 mod pe;
 mod pehash;
 mod plist;
