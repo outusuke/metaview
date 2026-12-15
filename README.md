@@ -24,6 +24,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **X.509 certificates / PEM** (.pem .crt .cer .der) | subject, issuer, validity, algorithms and key size, CA flag, alternative names, fingerprints, private-key presence |
 | **SQLite** | page size, encoding, journal mode, user version, application ID, writing SQLite version |
 | **Legacy Office (.doc / .xls; .ppt untested)** | title, author, dates, application, company, macros, embedded objects, encryption |
+| **Legacy Word and PowerPoint** | Word comment count and authors, tracked-change authors, encryption flag; PowerPoint slide count |
 | **Legacy Excel (.xls)** | sheet names with hidden, very hidden, chart and macro-sheet markers |
 | **Outlook messages** (.msg) | class, subject, sender, recipients, sent and received times, flags, body kinds and sizes, attachment names and sizes (never the body text) |
 | **.torrent** | name, info hash, trackers, web seeds, file list and sizes, private flag, creator, dates |

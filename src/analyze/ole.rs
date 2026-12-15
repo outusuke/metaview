@@ -155,6 +155,55 @@ fn xls_sheets(cf: &mut CompoundFile<Cursor<&[u8]>>) -> Vec<String> {
     out
 }
 
+fn word_review(cf: &mut CompoundFile<Cursor<&[u8]>>) -> Option<Section> {
+    let w = read(cf, "/WordDocument")?;
+    if u16le(&w, 0)? != 0xA5EC { return None }
+    let flags = u16le(&w, 10)?;
+    let mut s = Section::new("Review");
+    if flags & 0x100 != 0 { s.kv("Encrypted", "yes"); return Some(s) }
+    let t = read(cf, if flags & 0x200 != 0 { "/1Table" } else { "/0Table" })?;
+    let pair = |i: usize| -> Option<(usize, usize)> {
+        let o = 154 + 8 * i;
+        let n = u16le(&w, 152)? as usize;
+        if i >= n { return None }
+        Some((u32::from_le_bytes(w.get(o..o + 4)?.try_into().ok()?) as usize, u32::from_le_bytes(w.get(o + 4..o + 8)?.try_into().ok()?) as usize))
+    };
+    let xst = |b: &[u8], p: usize| -> Option<(String, usize)> {
+        let n = u16le(b, p)? as usize;
+        let raw = b.get(p + 2..p + 2 + n * 2)?;
+        Some((String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()), p + 2 + n * 2))
+    };
+    if let Some((_, l)) = pair(4) { if l >= 4 { s.kv("Comments", (l - 4) / 34); } }
+    if let Some((fc, l)) = pair(36) {
+        let b = t.get(fc..fc.checked_add(l)?)?;
+        let (mut p, mut v) = (0, vec![]);
+        while let Some((n, e)) = xst(b, p) { v.push(n); p = e; if v.len() > 200 { break } }
+        if !v.is_empty() { s.kv("Comment authors", cap(v, 50).join(" | ")); }
+    }
+    if let Some((fc, l)) = pair(51) {
+        let b = t.get(fc..fc.checked_add(l)?)?;
+        if u16le(b, 0) == Some(0xFFFF) {
+            let (cnt, extra) = (u16le(b, 2)? as usize, u16le(b, 4)? as usize);
+            let (mut p, mut v) = (6, vec![]);
+            for _ in 0..cnt.min(200) { let Some((n, e)) = xst(b, p) else { break }; v.push(n); p = e + extra; }
+            if !v.is_empty() { s.kv("Revision authors", cap(v, 50).join(" | ")); }
+        }
+    }
+    (!s.is_empty()).then_some(s)
+}
+
+fn ppt_slides(cf: &mut CompoundFile<Cursor<&[u8]>>) -> Option<Section> {
+    let d = read(cf, "/PowerPoint Document")?;
+    let (mut p, mut slides) = (0usize, 0usize);
+    while let (Some(ty), Some(len)) = (u16le(&d, p + 2), d.get(p + 4..p + 8).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)) {
+        if ty == 0x03EE { slides += 1 }
+        p = p.checked_add(8)?.checked_add(len)?;
+    }
+    let mut s = Section::new("Presentation");
+    if slides > 0 { s.kv("Slides", slides); }
+    (!s.is_empty()).then_some(s)
+}
+
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     let mut cf = CompoundFile::open(Cursor::new(d)).map_err(|e| e.to_string())?;
     let paths: Vec<String> = cf.walk().map(|e| e.path().to_string_lossy().into_owned()).collect();
@@ -184,6 +233,8 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     c.kv("Encrypted", yn(any(&|p| p.contains("EncryptedPackage") || p.contains("EncryptionInfo"))));
     c.kv("Streams", paths.len());
     let mut out = vec![s, c];
+    if paths.iter().any(|p| p == "/WordDocument") { out.extend(word_review(&mut cf)); }
+    if paths.iter().any(|p| p == "/PowerPoint Document") { out.extend(ppt_slides(&mut cf)); }
     if paths.iter().any(|p| p == "/Workbook" || p == "/Book") { let sh = xls_sheets(&mut cf); if !sh.is_empty() { let mut w = Section::new("Sheets"); w.list("Sheets", sh); out.push(w); } }
     Ok(out)
 }
@@ -240,6 +291,19 @@ mod tests {
         let s = parse(include_bytes!("testdata/off_review.xls")).unwrap();
         let rows = &s.iter().find(|x| x.title == "Sheets").unwrap().rows;
         assert!(matches!(&rows[0].1, Value::List(l) if l == &["Data", "Hidden [hidden]", "VeryHidden [hidden]"]));
+    }
+
+    #[test]
+    fn legacy_word_and_powerpoint_review() {
+        let s = parse(include_bytes!("testdata/off_review.doc")).unwrap();
+        let r = s.iter().find(|x| x.title == "Review").unwrap();
+        let v = |k: &str| format!("{:?}", r.rows.iter().find(|(n, _)| n == k).unwrap().1);
+        assert!(v("Comments").contains('2') && v("Comment authors").contains("Reviewer A | Reviewer B"));
+        assert!(v("Revision authors").contains("Editor One") && v("Revision authors").contains("Editor Two"));
+        assert!(!format!("{s:?}").contains("first comment") && !format!("{s:?}").contains("added words"));
+        let p = parse(include_bytes!("testdata/off_review.ppt")).unwrap();
+        let r = p.iter().find(|x| x.title == "Presentation").unwrap();
+        assert!(format!("{:?}", r.rows[0].1).contains('3'));
     }
 
     #[test]
