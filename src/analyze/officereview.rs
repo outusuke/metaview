@@ -111,6 +111,56 @@ pub fn sections(z: &mut Zip, names: &[String], main: &str) -> Vec<Section> {
     if s.is_empty() { vec![] } else { vec![s] }
 }
 
+
+fn attr<'a>(n: &roxmltree::Node<'a, '_>, name: &str) -> Option<&'a str> { n.attributes().find(|a| a.name() == name).map(|a| a.value()) }
+pub fn odf(z: &mut Zip) -> Vec<Section> {
+    let mut s = Section::new("Review and hidden content");
+    let Some(t) = parse(z, "content.xml") else { return vec![] };
+    let Ok(doc) = Document::parse(&t) else { return vec![] };
+    let nm = |n: &roxmltree::Node, x: &str| n.is_element() && n.tag_name().name() == x;
+    let (mut who, mut dates, mut ins, mut del, mut fmt) = (BTreeSet::new(), BTreeSet::new(), 0, 0, 0);
+    let regions: Vec<_> = doc.descendants().filter(|n| nm(n, "changed-region")).collect();
+    for r in &regions {
+        for c in r.descendants() {
+            match c.tag_name().name() { "insertion" => ins += 1, "deletion" => del += 1, "format-change" => fmt += 1, "creator" => { if let Some(x) = c.text() { who.insert(x.chars().take(60).collect::<String>()); } } "date" => { if let Some(x) = c.text() { dates.insert(x.chars().take(10).collect::<String>()); } } _ => {} }
+        }
+    }
+    if !regions.is_empty() {
+        s.kv("Tracked changes", format!("{} ({ins} insertions, {del} deletions, {fmt} formatting)", regions.len()));
+        s.list("Tracked change authors", who.clone().into_iter().collect());
+        if let (Some(a), Some(b)) = (dates.iter().next(), dates.iter().next_back()) { s.kv("Tracked change dates", if a == b { a.clone() } else { format!("{a} to {b}") }); }
+    }
+    let notes: Vec<_> = doc.descendants().filter(|n| nm(n, "annotation")).collect();
+    if !notes.is_empty() {
+        s.kv("Comments", notes.len());
+        s.list("Comment authors", notes.iter().filter_map(|n| n.descendants().find(|c| nm(c, "creator")).and_then(|c| c.text()).map(|x| x.chars().take(60).collect::<String>())).collect::<BTreeSet<_>>().into_iter().collect());
+    }
+    let hidden = doc.descendants().filter(|n| nm(n, "hidden-paragraph") || nm(n, "hidden-text")).count();
+    if hidden > 0 { s.kv("Hidden text fields", hidden); }
+    let tables: Vec<_> = doc.descendants().filter(|n| nm(n, "table") && attr(n, "name").is_some() && n.parent().is_some_and(|p| nm(&p, "spreadsheet"))).collect();
+    if !tables.is_empty() {
+        let hid_styles: BTreeSet<&str> = doc.descendants().filter(|n| nm(n, "style")).filter(|n| n.descendants().any(|c| nm(&c, "table-properties") && c.attributes().any(|a| a.name() == "display" && a.value() == "false"))).filter_map(|n| attr(&n, "name")).collect();
+        let rows: Vec<String> = tables.iter().map(|t| {
+            let mut d = vec![];
+            let f = t.descendants().filter(|n| n.is_element() && n.attributes().any(|a| a.name() == "formula")).count();
+            if f > 0 { d.push(format!("{f} formulas")); }
+            if attr(t, "protected") == Some("true") { d.push("protected".into()); }
+            let hid = t.attributes().find(|a| a.name() == "style-name").is_some_and(|a| hid_styles.contains(a.value()));
+            format!("{}{}: {}", attr(t, "name").unwrap_or("?").chars().take(60).collect::<String>(), if hid { " [hidden]" } else { "" }, if d.is_empty() { "no formulas".to_string() } else { d.join(", ") })
+        }).collect();
+        s.list("Sheet details", rows);
+        s.list("Named ranges", cap(doc.descendants().filter(|n| nm(n, "named-range") || nm(n, "named-expression")).filter_map(|n| attr(&n, "name").map(|x| x.chars().take(60).collect())).collect(), 50));
+    }
+    let pages: Vec<_> = doc.descendants().filter(|n| nm(n, "page") && n.parent().is_some_and(|p| nm(&p, "presentation"))).collect();
+    if !pages.is_empty() {
+        let hid_styles: BTreeSet<&str> = doc.descendants().filter(|n| nm(n, "style")).filter(|n| n.descendants().any(|c| c.attributes().any(|a| a.name() == "visibility" && a.value() == "hidden"))).filter_map(|n| attr(&n, "name")).collect();
+        s.kv("Slides", pages.len()).kv("Hidden slides", pages.iter().filter(|p| attr(p, "visibility") == Some("hidden") || attr(p, "style-name").is_some_and(|x| hid_styles.contains(x))).count());
+        let n = pages.iter().filter(|p| p.descendants().any(|c| nm(&c, "notes") && c.descendants().any(|t| t.is_text() && t.text().is_some_and(|x| !x.trim().is_empty())))).count();
+        if n > 0 { s.kv("Slides with speaker notes", n); }
+    }
+    if s.is_empty() { vec![] } else { vec![s] }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,10 +200,23 @@ mod tests {
         assert!(!format!("{s:?}").contains("notes 0"));
     }
 
+    fn odf_run(d: &[u8]) -> Vec<Section> { let mut z = open(d).unwrap(); odf(&mut z) }
+
+    #[test]
+    fn opendocument_review_marks() {
+        let t = odf_run(include_bytes!("testdata/off_review.odt"));
+        assert_eq!((kv(&t, "Tracked changes").as_str(), kv(&t, "Tracked change authors").as_str(), kv(&t, "Comments").as_str(), kv(&t, "Comment authors").as_str()), ("3 (2 insertions, 1 deletions, 0 formatting)", "Editor One | Editor Two", "2", "Reviewer A | Reviewer B"));
+        let c = odf_run(include_bytes!("testdata/off_review.ods"));
+        assert_eq!((kv(&c, "Sheet details").as_str(), kv(&c, "Named ranges").as_str(), kv(&c, "Comments").as_str()), ("Data: 6 formulas, protected | Hidden [hidden]: 1 formulas | VeryHidden [hidden]: no formulas", "Hid | Total", "2"));
+        let p = odf_run(include_bytes!("testdata/off_review.odp"));
+        assert_eq!((kv(&p, "Slides").as_str(), kv(&p, "Hidden slides").as_str(), kv(&p, "Slides with speaker notes").as_str()), ("3", "1", "2"));
+        assert!(!format!("{t:?}{c:?}{p:?}").contains("secret") && !format!("{t:?}").contains("added words"));
+    }
+
     #[test]
     fn damage_is_safe() {
         for (f, m) in [(&include_bytes!("testdata/off_review.docx")[..], "word/document.xml"), (include_bytes!("testdata/off_review.xlsx"), "xl/workbook.xml"), (include_bytes!("testdata/off_review.pptx"), "ppt/presentation.xml")] {
-            for c in (0..f.len()).step_by(211) { if let Ok(mut z) = open(&f[..c]) { let n: Vec<String> = z.file_names().map(String::from).collect(); let _ = sections(&mut z, &n, m); } }
+            for c in (0..f.len()).step_by(211) { if let Ok(mut z) = open(&f[..c]) { let _ = odf(&mut z); let n: Vec<String> = z.file_names().map(String::from).collect(); let _ = sections(&mut z, &n, m); } }
         }
     }
 }

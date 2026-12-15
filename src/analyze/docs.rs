@@ -186,7 +186,9 @@ pub fn odf(d: &[u8]) -> Result<Vec<Section>, String> {
     sec.kv("Macros / scripts", yn(has_prefix(&z, "Basic/") || has_prefix(&z, "Scripts/")));
     sec.kv("Digital signature", if z.file_names().any(|n| n == "META-INF/documentsignatures.xml") { "present (not verified)" } else { "none" });
     sec.kv("Embedded objects", z.file_names().filter(|n| n.starts_with("Object ") && n.ends_with('/') && n.matches('/').count() == 1).count());
-    Ok(vec![s, sec])
+    let mut out = vec![s, sec];
+    out.extend(super::officereview::odf(&mut z));
+    Ok(out)
 }
 
 fn signature_section(sig: Option<Vec<u8>>, out: &mut Vec<Section>, sec: &mut Section) {

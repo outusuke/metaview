@@ -16,7 +16,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **MSIX / APPX** (+ .msixbundle) | identity, publisher, architecture, target OS, capabilities, applications, signer certificate |
 | **Python wheel** | metadata, tags, native extensions, RECORD hash verification |
 | **Office (docx/xlsx/pptx) / OpenDocument** | author, dates, revision, application, hidden sheets, macros, ActiveX, embedded objects, external relationships, signature presence |
-| **Office review and hidden content** | tracked changes with authors and dates, comments and authors, hidden text, editing restrictions, hidden and very hidden sheets with dimensions and formula counts, defined names, external links, data connections, speaker notes, hidden slides, custom property names (text and cell values are never shown) |
+| **Office and OpenDocument review and hidden content** | tracked changes with authors and dates, comments and authors, hidden text, editing restrictions, hidden and very hidden sheets with dimensions and formula counts, defined names, external links, data connections, speaker notes, hidden slides, custom property names (text and cell values are never shown) |
 | **.nupkg / .vsix** | id, version, authors, license, dependencies, target frameworks / install targets, signature presence |
 | **Chrome .crx** | extension ID, manifest, permissions, CRX2 (RSA-SHA1) and CRX3 (RSA-SHA256) signature verification |
 | **EPUB** | title, author, publisher, language, identifier, dates, manifest/spine size, scripted content, DRM / signature presence |
@@ -24,6 +24,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **X.509 certificates / PEM** (.pem .crt .cer .der) | subject, issuer, validity, algorithms and key size, CA flag, alternative names, fingerprints, private-key presence |
 | **SQLite** | page size, encoding, journal mode, user version, application ID, writing SQLite version |
 | **Legacy Office (.doc / .xls; .ppt untested)** | title, author, dates, application, company, macros, embedded objects, encryption |
+| **Legacy Excel (.xls)** | sheet names with hidden, very hidden, chart and macro-sheet markers |
 | **Outlook messages** (.msg) | class, subject, sender, recipients, sent and received times, flags, body kinds and sizes, attachment names and sizes (never the body text) |
 | **.torrent** | name, info hash, trackers, web seeds, file list and sizes, private flag, creator, dates |
 | **SVG** | size, title, description, script / event-handler / foreignObject / external-reference counts |

@@ -131,6 +131,30 @@ fn outlook(cf: &mut CompoundFile<Cursor<&[u8]>>, paths: &[String]) -> Vec<Sectio
     vec![s]
 }
 
+fn xls_sheets(cf: &mut CompoundFile<Cursor<&[u8]>>) -> Vec<String> {
+    let Some(b) = read(cf, "/Workbook").or_else(|| read(cf, "/Book")) else { return vec![] };
+    let (mut p, mut out, mut first) = (0usize, vec![], true);
+    while let (Some(id), Some(len)) = (u16le(&b, p), u16le(&b, p + 2)) {
+        let (a, e) = (p + 4, p + 4 + len as usize);
+        let Some(r) = b.get(a..e) else { break };
+        match id {
+            0x0809 if first => { first = false; if r.len() < 2 || u16::from_le_bytes([r[0], r[1]]) != 0x0600 { return vec![] } }
+            0x0085 if r.len() > 8 => {
+                let (state, kind, cch, wide) = (r[4], r[5], r[6] as usize, r[7] & 1 != 0);
+                let raw = r.get(8..8 + if wide { cch * 2 } else { cch }).unwrap_or(&[]);
+                let name: String = if wide { String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()) } else { raw.iter().map(|&c| c as char).collect() };
+                let tag = match (state, kind) { (1, _) => " [hidden]", (2, _) => " [very hidden]", (_, 2) => " [chart]", (_, 6) => " [macro sheet]", _ => "" };
+                out.push(format!("{}{tag}", name.chars().filter(|c| !c.is_control()).take(60).collect::<String>()));
+            }
+            0x000A => break,
+            _ => {}
+        }
+        p = e;
+        if out.len() > 500 { break }
+    }
+    out
+}
+
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     let mut cf = CompoundFile::open(Cursor::new(d)).map_err(|e| e.to_string())?;
     let paths: Vec<String> = cf.walk().map(|e| e.path().to_string_lossy().into_owned()).collect();
@@ -159,7 +183,9 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     c.kv("Embedded objects", yn(any(&|p| p.starts_with("/ObjectPool") || p.starts_with("/\u{1}Ole"))));
     c.kv("Encrypted", yn(any(&|p| p.contains("EncryptedPackage") || p.contains("EncryptionInfo"))));
     c.kv("Streams", paths.len());
-    Ok(vec![s, c])
+    let mut out = vec![s, c];
+    if paths.iter().any(|p| p == "/Workbook" || p == "/Book") { let sh = xls_sheets(&mut cf); if !sh.is_empty() { let mut w = Section::new("Sheets"); w.list("Sheets", sh); out.push(w); } }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -207,6 +233,13 @@ mod tests {
         assert_eq!(v("Attachments"), "report.pdf (application/pdf, 2.00 KiB) | notes.txt (text/plain, 300 B)");
         assert!(v("Body").starts_with("plain text") && v("Body").contains("HTML"));
         assert!(!s[0].rows.iter().any(|(_, x)| format!("{x:?}").contains("draft is attached")));
+    }
+
+    #[test]
+    fn legacy_excel_sheet_states() {
+        let s = parse(include_bytes!("testdata/off_review.xls")).unwrap();
+        let rows = &s.iter().find(|x| x.title == "Sheets").unwrap().rows;
+        assert!(matches!(&rows[0].1, Value::List(l) if l == &["Data", "Hidden [hidden]", "VeryHidden [hidden]"]));
     }
 
     #[test]
