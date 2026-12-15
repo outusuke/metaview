@@ -36,7 +36,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Apple .dmg** | UDIF version and flags, uncompressed size, partition names, encrypted images identified |
 | **Windows .lnk** | target, arguments, working directory, icon, target timestamps and size, volume, and the tracker block (origin machine name, MAC address, file-ID creation time) |
 | **Flatpak bundle** | app or runtime ID, architecture, branch, commit subject and date, installed and download size, runtime and SDK, command, sandbox permissions (sockets, devices, filesystems, D-Bus policy) and a list of notable broad access |
-| **QCOW2 / VMDK / VHD** | virtual and file size, cluster or grain size, encryption, backing or parent file, compression, dirty or corrupt flags, VMDK descriptor (create type, adapter, extents), VHD type and footer checksum |
+| **QCOW2 / VMDK / VHD / VHDX** | virtual and file size, cluster or grain size, encryption, backing or parent file, compression, dirty or corrupt flags, VMDK descriptor (create type, adapter, extents), VHD type and footer checksum |
 | **GGUF / safetensors** | model name, architecture, quantization, context length, layers, vocabulary, parameter count, tensor types, and the safetensors header check and metadata |
 | **pcap / pcapng** | packet and byte counts, first and last packet time, link type, snapshot length, capture interfaces and filter, capturing application and OS, protocol mix (ARP, IPv4/IPv6, TCP, UDP, ICMP) and common services by port |
 | **.desktop / .flatpakref / .flatpakrepo** | name, exec line (flags shell wrappers), icon, categories, MIME types, actions and translations; Flatpak source URL, branch, runtime repository and whether a GPG key is embedded |
@@ -97,6 +97,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **HTML, JSON, JSON Lines, XML, CSV and TSV** | HTML title, language, meta tags, Open Graph, counts and external hosts; JSON and XML structure and key names; CSV column names, types and empty counts (cell and JSON values are never shown) |
 | **Markdown, YAML, TOML and INI** | Markdown front matter, headings, words, links, code blocks and tasks; key and section names of config files (values are never shown) |
 | **Windows minidump** (.dmp) | OS version, architecture, crashing exception, address and module, threads, process ID, module names (memory and paths are never shown) |
+| **Blender, GIMP XCF, Windows WIM** | Blender version and pointer size; XCF version, size and colour mode; WIM version, compression and image names with architecture, build and size |
 | **Comic archives** (.cbz) | page count and format, first page size, ComicInfo.xml series, issue, creators, publisher and date |
 | **Kindle / Mobipocket** (.mobi, .azw, .azw3) | title, author, publisher, ISBN, ASIN, language, format version, DRM flag |
 | **Playlists** (.m3u, .m3u8, .pls, .xspf, HLS) | entry count, titles, total duration; HLS variants, renditions, segments and encryption method (paths and key URIs are not shown) |
@@ -117,7 +118,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **NumPy .npz** | every array with its dtype and shape, and a warning for object arrays that need pickle to load |
 | **PDF** | Info metadata, pages, revisions, encryption parameters, active-content markers, signature field count (signatures are not verified) |
 | **PDF structure** | page sizes (A4, Letter and so on), fonts and whether embedded, images, bookmarks, attachments, link hosts, form field names and types (values are never read), tagging, language, PDF/A, and print / copy / modify permissions on encrypted files |
-| **PNG / JPEG / GIF / WebP / TIFF / HEIC / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
+| **PNG / JPEG / GIF / WebP / TIFF / HEIC / JPEG XL / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **DDS, ICNS, Netpbm, PCX** | DDS size, mip levels, compression and cube/volume flags; ICNS icon sizes and encodings; PBM/PGM/PPM/PAM size, depth and comment; PCX size, bit depth and dpi |
 | **TIFF structure, GeoTIFF, OME-TIFF, BigTIFF** | page count, compression, layout, resolution; GeoTIFF CRS (EPSG codes), pixel size and extent, no-data value; OME dimensions and pixel type; BigTIFF files, previously unrecognised |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |

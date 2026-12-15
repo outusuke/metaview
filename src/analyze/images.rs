@@ -15,6 +15,7 @@ pub fn sniff(d: &[u8]) -> Option<ImageType> {
         ImageType::Bmp => (d.get(6..10) == Some(&[0; 4]) && matches!(le32(d, 14), Some(12 | 40 | 52 | 56 | 64 | 108 | 124))).then_some(t),
         ImageType::Ico => (d.starts_with(&[0, 0, 1, 0]) && le16(d, 4).is_some_and(|n| (1..=256).contains(&n)) && matches!(d.get(9), Some(0))).then_some(t),
         ImageType::Psd => d.starts_with(b"8BPS").then_some(t),
+        ImageType::Jxl => (d.starts_with(&[0xff, 0x0a]) || d.starts_with(&[0, 0, 0, 0x0c, b'J', b'X', b'L', b' '])).then_some(t),
         ImageType::Heif(_) => matches!(d.get(8..12), Some(b"heic" | b"heix" | b"hevc" | b"hevx" | b"avif" | b"avis" | b"mif1" | b"msf1")).then_some(t),
         _ => None,
     }
@@ -23,7 +24,7 @@ pub fn sniff(d: &[u8]) -> Option<ImageType> {
 pub fn label(t: ImageType) -> &'static str {
     match t {
         ImageType::Png => "PNG image", ImageType::Jpeg => "JPEG image", ImageType::Gif => "GIF image", ImageType::Webp => "WebP image",
-        ImageType::Tiff => "TIFF image", ImageType::Bmp => "BMP image", ImageType::Ico => "Windows icon (ICO)", ImageType::Psd => "Photoshop document (PSD)", ImageType::Heif(_) => "HEIC / AVIF image", _ => "Image",
+        ImageType::Tiff => "TIFF image", ImageType::Bmp => "BMP image", ImageType::Ico => "Windows icon (ICO)", ImageType::Psd => "Photoshop document (PSD)", ImageType::Heif(_) => "HEIC / AVIF image", ImageType::Jxl => "JPEG XL image", _ => "Image",
     }
 }
 
@@ -110,6 +111,7 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
         Ok(sz) => { img.kv("Dimensions", format!("{} × {}", sz.width, sz.height)); }
         Err(e) => { match super::tiff::dims(d) { Some((w, h)) => img.kv("Dimensions", format!("{w} × {h}")), None => img.kv("Dimensions", format!("unreadable ({e})")) }; }
     }
+    if ty == ImageType::Jxl { img.kv("Container", yn(d.starts_with(&[0, 0, 0, 0x0c]))); }
     let mut out = vec![img];
     out.extend(exif_sections(d));
     out.extend(super::imgextra::sections(d));
@@ -138,6 +140,14 @@ mod tests {
     const JPG: &[u8] = include_bytes!("testdata/img_photo.jpg");
     const PNG: &[u8] = include_bytes!("testdata/img_photo.png");
     const WEBP: &[u8] = include_bytes!("testdata/img_photo.webp");
+
+    #[test]
+    fn jpeg_xl_codestream() {
+        let b = include_bytes!("testdata/img_test.jxl");
+        assert_eq!(sniff(b), Some(ImageType::Jxl));
+        let s = parse(b).unwrap();
+        assert_eq!((text(&s, "Image", "Format"), text(&s, "Image", "Dimensions"), text(&s, "Image", "Container")), ("JPEG XL image", "64 × 48", "no"));
+    }
 
     #[test]
     fn jpeg_exif_gps_and_xmp() {

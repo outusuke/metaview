@@ -13,15 +13,50 @@ fn vhd_footer(d: &[u8]) -> Option<&[u8]> {
 }
 
 pub fn sniff(d: &[u8]) -> bool {
-    d.starts_with(b"QFI\xfb") || d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) || vhd_footer(d).is_some()
+    d.starts_with(b"QFI\xfb") || d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) || vhd_footer(d).is_some() || d.starts_with(b"vhdxfile")
 }
 
 pub fn label(d: &[u8]) -> &'static str {
-    if d.starts_with(b"QFI\xfb") { "QCOW2 disk image" } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { "VMDK disk image" } else { "VHD disk image" }
+    if d.starts_with(b"QFI\xfb") { "QCOW2 disk image" } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { "VMDK disk image" } else if d.starts_with(b"vhdxfile") { "VHDX disk image" } else { "VHD disk image" }
 }
 
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
-    if d.starts_with(b"QFI\xfb") { qcow2(d) } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { vmdk(d) } else { vhd(d) }
+    if d.starts_with(b"QFI\xfb") { qcow2(d) } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { vmdk(d) } else if d.starts_with(b"vhdxfile") { vhdx(d) } else { vhd(d) }
+}
+
+fn guid(s: &str) -> [u8; 16] {
+    let h: Vec<u8> = (0..32).map(|i| u8::from_str_radix(&s.replace('-', "")[i..=i], 16).unwrap_or(0)).collect();
+    let b: Vec<u8> = h.chunks(2).map(|c| c[0] << 4 | c[1]).collect();
+    [b[3], b[2], b[1], b[0], b[5], b[4], b[7], b[6], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]]
+}
+
+fn vhdx(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut s = Section::new("VHDX image");
+    let creator = d.get(8..520).map(|b| String::from_utf16_lossy(&b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect::<Vec<_>>()));
+    if let Some(c) = creator.filter(|c| !c.is_empty()) { s.kv("Created by", clip(&c, 100)); }
+    if let Some(v) = [0x10000usize, 0x20000].iter().filter(|&&o| d.get(o..o + 4) == Some(b"head")).filter_map(|&o| Some((le64(d, o + 8)?, le16(d, o + 66)?))).max() { s.kv("Format version", v.1); }
+    s.kv("File size", human_size(d.len() as u64));
+    let table = 0x30000usize;
+    if d.get(table..table + 4) != Some(b"regi") { return Ok(vec![s]) }
+    let meta = (0..le32(d, table + 8).unwrap_or(0).min(64) as usize).find_map(|i| {
+        let e = table + 16 + i * 32;
+        (d.get(e..e + 16)? == guid("8B7CA206-4790-4B9A-B8FE-575F050F886E")).then(|| le64(d, e + 16)).flatten()
+    });
+    let Some(m) = meta.and_then(|m| usize::try_from(m).ok()) else { return Ok(vec![s]) };
+    if d.get(m..m.saturating_add(8)) != Some(b"metadata") { return Ok(vec![s]) }
+    let item = |g: &str| (0..le16(d, m + 10).unwrap_or(0).min(64) as usize).find_map(|i| {
+        let e = m + 32 + i * 32;
+        (d.get(e..e + 16)? == guid(g)).then(|| m.checked_add(le32(d, e + 16)? as usize)).flatten()
+    });
+    if let Some(o) = item("2FA54224-CD1B-4876-B211-5DBED83BF4B8") { if let Some(v) = le64(d, o) { s.kv("Virtual size", human_size(v)); } }
+    if let Some(o) = item("CAA16737-FA36-4D43-B3B6-33F0AA44E76B") {
+        if let (Some(b), Some(f)) = (le32(d, o), le32(d, o + 4)) {
+            s.kv("Block size", human_size(b as u64));
+            s.kv("Type", if f & 2 != 0 { "differencing" } else if f & 1 != 0 { "fixed" } else { "dynamic" });
+        }
+    }
+    if let Some(o) = item("8141BF1D-A96F-4709-BA47-F233A8FAAB5F") { if let Some(v) = le32(d, o) { s.kv("Logical sector size", v); } }
+    Ok(vec![s])
 }
 
 fn qcow2(d: &[u8]) -> Result<Vec<Section>, String> {
@@ -127,6 +162,18 @@ mod tests {
 
     fn text<'a>(s: &'a [Section], key: &str) -> &'a str {
         match s[0].rows.iter().find(|(k, _)| k.starts_with(key)) { Some((_, Value::Text(t))) => t, o => panic!("{key}: {o:?}") }
+    }
+
+    #[test]
+    fn vhdx_dynamic_and_fixed() {
+        let s = parse(include_bytes!("testdata/disk_dynamic.vhdx")).unwrap();
+        assert_eq!((text(&s, "Virtual size"), text(&s, "Block size"), text(&s, "Type"), text(&s, "Logical sector size")), ("64.00 MiB", "1.00 MiB", "dynamic", "512"));
+        assert!(text(&s, "Created by").contains("QEMU"));
+        let f = parse(include_bytes!("testdata/disk_fixed.vhdx")).unwrap();
+        assert_eq!((text(&f, "Virtual size"), text(&f, "Type")), ("8.00 MiB", "fixed"));
+        assert_eq!(label(include_bytes!("testdata/disk_fixed.vhdx")), "VHDX disk image");
+        let b = include_bytes!("testdata/disk_dynamic.vhdx");
+        for n in [0, 8, 100, 0x10000, 0x30000, 0x30010, 0x300ff, 3145728 + 20] { let _ = parse(&b[..n.min(b.len())]); }
     }
 
     #[test]
