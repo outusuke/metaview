@@ -13,15 +13,30 @@ fn vhd_footer(d: &[u8]) -> Option<&[u8]> {
 }
 
 pub fn sniff(d: &[u8]) -> bool {
-    d.starts_with(b"QFI\xfb") || d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) || vhd_footer(d).is_some() || d.starts_with(b"vhdxfile")
+    d.starts_with(b"QFI\xfb") || d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) || vhd_footer(d).is_some() || d.starts_with(b"vhdxfile") || vdi(d)
 }
 
 pub fn label(d: &[u8]) -> &'static str {
-    if d.starts_with(b"QFI\xfb") { "QCOW2 disk image" } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { "VMDK disk image" } else if d.starts_with(b"vhdxfile") { "VHDX disk image" } else { "VHD disk image" }
+    if d.starts_with(b"QFI\xfb") { "QCOW2 disk image" } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { "VMDK disk image" } else if d.starts_with(b"vhdxfile") { "VHDX disk image" } else if vdi(d) { "VirtualBox VDI disk image" } else { "VHD disk image" }
 }
 
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
-    if d.starts_with(b"QFI\xfb") { qcow2(d) } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { vmdk(d) } else if d.starts_with(b"vhdxfile") { vhdx(d) } else { vhd(d) }
+    if d.starts_with(b"QFI\xfb") { qcow2(d) } else if d.starts_with(b"KDMV") || d.starts_with(VMDK_TEXT) { vmdk(d) } else if d.starts_with(b"vhdxfile") { vhdx(d) } else if vdi(d) { vdi_sections(d) } else { vhd(d) }
+}
+
+fn vdi(d: &[u8]) -> bool { d.starts_with(b"<<< ") && le32(d, 64) == Some(0xBEDA_107F) }
+
+fn vdi_sections(d: &[u8]) -> Result<Vec<Section>, String> {
+    let mut s = Section::new("VDI image");
+    let head = String::from_utf8_lossy(&d[4..d.iter().take(60).position(|&b| b == b'\n').unwrap_or(60).max(4)]).into_owned();
+    if let Some(c) = head.split(" >>>").next().filter(|c| !c.is_empty()) { s.kv("Created by", clip(c, 60)); }
+    if let Some(v) = le32(d, 68) { s.kv("Version", format!("{}.{}", v >> 16, v & 0xffff)); }
+    if let Some(t) = le32(d, 76) { s.kv("Type", match t { 1 => "dynamic".to_string(), 2 => "fixed".into(), 3 => "undo".into(), 4 => "differencing".into(), n => format!("unknown ({n})") }); }
+    if let Some(v) = le64(d, 368) { s.kv("Virtual size", human_size(v)); }
+    if let Some(b) = le32(d, 376) { s.kv("Block size", human_size(b as u64)); }
+    if let (Some(n), Some(a)) = (le32(d, 384), le32(d, 388)) { s.kv("Blocks allocated", format!("{a} of {n}")); }
+    s.kv("File size", human_size(d.len() as u64));
+    Ok(vec![s])
 }
 
 fn guid(s: &str) -> [u8; 16] {
@@ -162,6 +177,19 @@ mod tests {
 
     fn text<'a>(s: &'a [Section], key: &str) -> &'a str {
         match s[0].rows.iter().find(|(k, _)| k.starts_with(key)) { Some((_, Value::Text(t))) => t, o => panic!("{key}: {o:?}") }
+    }
+
+    #[test]
+    fn vdi_dynamic_and_fixed() {
+        let s = parse(include_bytes!("testdata/disk_dynamic.vdi")).unwrap();
+        assert_eq!((text(&s, "Virtual size"), text(&s, "Block size"), text(&s, "Type"), text(&s, "Blocks allocated"), text(&s, "Version")), ("32.00 MiB", "1.00 MiB", "dynamic", "0 of 32", "1.1"));
+        assert!(text(&s, "Created by").contains("VM"));
+        let f = parse(include_bytes!("testdata/disk_fixed.vdi")).unwrap();
+        assert_eq!((text(&f, "Virtual size"), text(&f, "Type")), ("1.00 MiB", "fixed"));
+        assert_eq!(label(include_bytes!("testdata/disk_fixed.vdi")), "VirtualBox VDI disk image");
+        let b = include_bytes!("testdata/disk_dynamic.vdi");
+        for n in [0, 4, 40, 64, 68, 200, 370, 390] { let _ = parse(&b[..n.min(b.len())]); }
+        assert!(!sniff(b"<<< no signature >>>\n"));
     }
 
     #[test]

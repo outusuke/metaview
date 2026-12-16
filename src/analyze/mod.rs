@@ -661,6 +661,7 @@ mod tests {
         assert!(detect(include_bytes!("testdata/doc_srgb.icc")) == Kind::Icc);
         assert!(detect(include_bytes!("testdata/win_crash.dmp")) == Kind::Minidump);
         assert!(detect(include_bytes!("testdata/disk_dynamic.vhdx")) == Kind::DiskImage);
+        assert!(detect(include_bytes!("testdata/disk_dynamic.vdi")) == Kind::DiskImage);
         assert!(detect(include_bytes!("testdata/img_test.jxl")) == Kind::Image);
         assert!(detect(b"BLENDER-v293REND\0\0\0\0") == Kind::Extra);
         assert!(detect(include_bytes!("testdata/sci_survey.sav")) == Kind::StatPkg && detect(include_bytes!("testdata/sci_survey.xpt")) == Kind::StatPkg);
