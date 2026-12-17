@@ -8,13 +8,38 @@ pub fn is_matroska(d: &[u8]) -> bool { d.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) 
 
 pub fn is_iso_bmff(d: &[u8]) -> bool { d.get(4..8) == Some(b"ftyp") }
 
+const CONTAINERS: [&[u8; 4]; 11] = [b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts", b"udta", b"dinf", b"mvex", b"moof", b"traf"];
+
+/// The mp4 crate can loop forever on a damaged box tree, so check the sizes of the nested boxes it walks before handing it the file.
+fn boxes_sane(d: &[u8], start: usize, end: usize, depth: u32, budget: &mut u32) -> bool {
+    let mut p = start;
+    while p < end {
+        if depth > 10 || *budget == 0 { return false }
+        *budget -= 1;
+        let (Some(size), Some(ty)) = (be32(d, p), d.get(p + 4..p + 8)) else { return false };
+        let (header, total) = match size {
+            0 if depth == 0 => (8, end - p),
+            0 => return false,
+            1 => match d.get(p + 8..p + 16).and_then(|b| usize::try_from(u64::from_be_bytes(b.try_into().ok()?)).ok()) { Some(s) => (16, s), None => return false },
+            s => (8, s as usize),
+        };
+        if total < header || total > end - p { return false }
+        if CONTAINERS.iter().any(|c| c.as_slice() == ty) && !boxes_sane(d, p + header, p + total, depth + 1, budget) { return false }
+        p += total;
+    }
+    true
+}
+
+fn sane(d: &[u8]) -> bool { boxes_sane(d, 0, d.len(), 0, &mut 200_000) }
+
 pub fn has_video_track(d: &[u8]) -> bool {
-    Mp4Reader::read_header(Cursor::new(d), d.len() as u64).is_ok_and(|m| m.tracks().values().any(|t| matches!(t.track_type(), Ok(TrackType::Video))))
+    sane(d) && Mp4Reader::read_header(Cursor::new(d), d.len() as u64).is_ok_and(|m| m.tracks().values().any(|t| matches!(t.track_type(), Ok(TrackType::Video))))
 }
 
 fn secs(s: f64) -> String { format!("{}:{:06.3}", (s / 60.0) as u64, s % 60.0) }
 
 pub fn mp4(d: &[u8]) -> Result<Vec<Section>, String> {
+    if !sane(d) { return Err("damaged MP4 box structure".into()) }
     let m = Mp4Reader::read_header(Cursor::new(d), d.len() as u64).map_err(|e| e.to_string())?;
     let mut s = Section::new("Video container");
     s.kv("Major brand", m.major_brand());
@@ -72,6 +97,14 @@ mod tests {
 
     fn tracks(s: &[Section]) -> &[String] {
         match s[0].rows.iter().find(|(k, _)| k.starts_with("Tracks")) { Some((_, Value::List(l))) => l, o => panic!("{o:?}") }
+    }
+
+    #[test]
+    fn damaged_box_tree_is_rejected_instead_of_hanging() {
+        for d in [&include_bytes!("testdata/vid_damaged_boxes.mp4")[..], &include_bytes!("testdata/vid_damaged_boxes2.mp4")[..]] {
+            assert!(is_iso_bmff(d) && !has_video_track(d));
+            assert!(mp4(d).is_err());
+        }
     }
 
     #[test]
