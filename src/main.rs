@@ -43,7 +43,11 @@ impl Ui {
         let copy_btn = gtk::Button::from_icon_name("edit-copy-symbolic");
         copy_btn.set_tooltip_text(Some("Copy report as text"));
         copy_btn.set_sensitive(false);
+        let menu = gio::Menu::new();
+        menu.append(Some("About MetaView"), Some("win.about"));
+        let menu_btn = gtk::MenuButton::builder().icon_name("open-menu-symbolic").menu_model(&menu).primary(true).tooltip_text("Main menu").build();
         header.pack_start(&open_btn);
+        header.pack_end(&menu_btn);
         header.pack_end(&copy_btn);
 
         let view = adw::ToolbarView::new();
@@ -71,6 +75,11 @@ impl Ui {
         ui.win.add_action(&action);
         app.set_accels_for_action("win.open", &["<Control>o"]);
 
+        let u = ui.clone();
+        let about = gio::SimpleAction::new("about", None);
+        about.connect_activate(move |_, _| u.show_about());
+        ui.win.add_action(&about);
+
         // Drag & drop
         let drop = gtk::DropTarget::new(gio::File::static_type(), gdk::DragAction::COPY);
         let u = ui.clone();
@@ -83,6 +92,20 @@ impl Ui {
         });
         ui.win.add_controller(drop);
         ui
+    }
+
+    fn show_about(&self) {
+        let dialog = adw::AboutDialog::builder()
+            .application_name("MetaView")
+            .application_icon("document-properties")
+            .version(env!("CARGO_PKG_VERSION"))
+            .comments("Inspect the metadata of executables, packages, documents, media and more.")
+            .website("https://github.com/outusuke/metaview")
+            .issue_url("https://github.com/outusuke/metaview/issues")
+            .license_type(gtk::License::Gpl30)
+            .build();
+        dialog.add_acknowledgement_section(Some("Built with"), &["GTK 4 and libadwaita", "lofty", "kamadak-exif", "imagesize", "lopdf", "goblin", "ttf-parser", "x509-parser", "mp4 and matroska-demuxer", "zip, tar and cab"]);
+        dialog.present(&self.win);
     }
 
     fn open_dialog(self: &Rc<Self>) {
