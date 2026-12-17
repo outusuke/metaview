@@ -540,7 +540,9 @@ pub fn iso(d: &[u8]) -> Result<Vec<Section>, String> {
     iso_dir(d, bs, le32(r, 158).unwrap_or(0) as usize, le32(r, 166).unwrap_or(0) as usize, joliet.is_some(), "", 0, &mut Vec::new(), &mut out);
     s.kv("Entries listed", format!("{}{}", out.len(), if out.len() >= 5000 { " (limit reached)" } else { "" }));
     s.list("Contents", out.into_iter().take(200).collect());
-    Ok(vec![s])
+    let mut res = vec![s];
+    res.extend(super::partitions::sections(d));
+    Ok(res)
 }
 
 #[cfg(test)]
@@ -661,6 +663,13 @@ mod tests {
         d[20] ^= 1;
         assert!(text(&rar(&d).unwrap(), "RAR archive", "Header CRCs").ends_with("INVALID"));
         assert_eq!(text(&rar(b"Rar!\x1a\x07\x00rest").unwrap(), "RAR archive", "Format"), "RAR 1.5–4.x");
+    }
+
+    #[test]
+    fn hybrid_iso_shows_partition_table() {
+        let s = iso(include_bytes!("testdata/arc_hybrid.iso")).unwrap();
+        assert_eq!(text(&s, "ISO 9660 image", "Volume label"), "HYBRID_TEST");
+        assert!(items(&s, "Partition table", "Entries").iter().any(|e| e.contains("EFI System, 64.00 KiB")));
     }
 
     #[test]

@@ -52,6 +52,9 @@ fn gpt_type(g: &str) -> String {
     n.to_string()
 }
 
+/// Partition table of a hybrid image (an ISO written to a USB stick), if it has one.
+pub fn sections(d: &[u8]) -> Vec<Section> { if sniff(d) { parse(d).unwrap_or_default() } else { vec![] } }
+
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     if let Some(o) = gpt_at(d) { return gpt(d, o) }
     let e = mbr_entries(d).ok_or("no partition table")?;

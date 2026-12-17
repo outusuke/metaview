@@ -37,7 +37,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Windows .lnk** | target, arguments, working directory, icon, target timestamps and size, volume, and the tracker block (origin machine name, MAC address, file-ID creation time) |
 | **Flatpak bundle** | app or runtime ID, architecture, branch, commit subject and date, installed and download size, runtime and SDK, command, sandbox permissions (sockets, devices, filesystems, D-Bus policy) and a list of notable broad access |
 | **QCOW2 / VMDK / VHD / VHDX / VDI** | virtual and file size, cluster or grain size, encryption, backing or parent file, compression, dirty or corrupt flags, VMDK descriptor (create type, adapter, extents), VHD type and footer checksum |
-| **Raw disk images (MBR / GPT)** | partition scheme, sector size, disk size, and per-partition type, size, start sector, label and flags |
+| **Raw and hybrid ISO disk images (MBR / GPT)** | partition scheme, sector size, disk size, and per-partition type, size, start sector, label and flags |
 | **GGUF / safetensors** | model name, architecture, quantization, context length, layers, vocabulary, parameter count, tensor types, and the safetensors header check and metadata |
 | **pcap / pcapng** | packet and byte counts, first and last packet time, link type, snapshot length, capture interfaces and filter, capturing application and OS, protocol mix (ARP, IPv4/IPv6, TCP, UDP, ICMP) and common services by port |
 | **.desktop / .flatpakref / .flatpakrepo** | name, exec line (flags shell wrappers), icon, categories, MIME types, actions and translations; Flatpak source URL, branch, runtime repository and whether a GPG key is embedded |
