@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description>
+ <title-info>
+  <genre>sf</genre><genre>adventure</genre>
+  <author><first-name>Ana</first-name><middle-name>Maria</middle-name><last-name>Silva</last-name></author>
+  <book-title>Sample Story</book-title>
+  <annotation><p>secret annotation text</p></annotation>
+  <date>2020</date>
+  <lang>pt</lang>
+  <sequence name="Example Cycle" number="2"/>
+ </title-info>
+ <document-info><author><nickname>scanner</nickname></author><program-used>ExampleWriter 1.0</program-used><date>2021-05-04</date><id>abc</id><version>1.1</version></document-info>
+ <publish-info><book-name>Sample Story</book-name><publisher>Example Press</publisher><year>2020</year><isbn>000-0-00-000000-0</isbn></publish-info>
+</description>
+<body><title><p>Sample Story</p></title>
+ <section><title><p>One</p></title><p>text</p></section>
+ <section><title><p>Two</p></title><section><p>nested</p></section></section>
+</body>
+<binary id="cover.png" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>
