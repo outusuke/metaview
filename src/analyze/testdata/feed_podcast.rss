@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Example Podcast</title>
+    <link>https://www.example.org/podcast?feed=main</link>
+    <description>A sample show used for tests.</description>
+    <language>en-us</language>
+    <lastBuildDate>Sun, 10 Mar 2024 08:00:00 GMT</lastBuildDate>
+    <generator>Example Generator 1.0</generator>
+    <item><title>Episode 3</title><description>secret-episode-text</description><pubDate>Sun, 10 Mar 2024 08:00:00 GMT</pubDate><enclosure url="https://cdn.example.org/e3.mp3?token=abc" length="123" type="audio/mpeg"/></item>
+    <item><title>Episode 2</title><pubDate>Fri, 08 Mar 2024 08:00:00 GMT</pubDate><enclosure url="https://cdn.example.org/e2.mp3" length="123" type="audio/mpeg"/></item>
+    <item><title>Episode 1</title><pubDate>Fri, 01 Mar 2024 08:00:00 GMT</pubDate><enclosure url="https://cdn.example.org/e1.mp3" length="123" type="audio/mpeg"/></item>
+  </channel>
+</rss>

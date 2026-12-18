@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Blog</title>
+  <subtitle>Notes for testing</subtitle>
+  <link rel="self" href="https://blog.example.org/atom.xml"/>
+  <link rel="alternate" href="https://blog.example.org/"/>
+  <updated>2024-03-12T10:00:00Z</updated>
+  <author><name>Example Author</name></author>
+  <generator>Example Generator</generator>
+  <entry><title>Second</title><updated>2024-03-12T10:00:00Z</updated><content>hidden body</content></entry>
+  <entry><title>First</title><updated>2024-03-01T10:00:00Z</updated></entry>
+</feed>
