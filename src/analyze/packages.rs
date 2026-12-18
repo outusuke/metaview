@@ -442,6 +442,8 @@ pub fn zip_generic(d: &[u8]) -> Result<Vec<Section>, String> {
     let mut c = Section::new("Contents");
     c.list("Entries", list);
     out.push(c);
+    let names: Vec<String> = z.file_names().map(String::from).collect();
+    out.extend(super::opc::properties(&mut z, &names));
     Ok(out)
 }
 
