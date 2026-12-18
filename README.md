@@ -85,6 +85,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **Camera RAW** (DNG, CR2, ORF, RW2, RAF, Nikon/Sony TIFF-based) | camera, DNG version, sensor resolution, bit depth, layout and compression, embedded previews, plus EXIF and GPS |
 | **FLV / MPEG transport streams** (.flv, .ts, .m2ts) | FLV codecs, tag counts and the onMetaData fields; TS programs, elementary streams, service name and provider, PCR-span duration (slightly short of the full length) and bitrate |
 | **PE fingerprints** | import hash (imphash, matches pefile) and the decoded Rich header: build tool ids, builds and counts, newest toolchain, and whether the header checksum is intact |
+| **.NET assemblies** | runtime version, assembly name and version, culture, IL-only / 32-bit / strong-name flags, target framework, type, method and field counts, P/Invoke imports and referenced assemblies with versions (read from the CLR metadata tables) |
 | **.DS_Store** | the item names Finder remembered (including deleted ones), icon positions, comments and view settings, with a privacy note |
 | **mbox mailboxes** | message count, date range, distinct senders and recipients, top senders and attachment counts (bodies and subjects are not shown) |
 | **Internet shortcuts** (.url, .webloc) | target, scheme and host, and findings for file/javascript schemes, UNC targets, remote icons that leak Windows credentials, and embedded credentials |

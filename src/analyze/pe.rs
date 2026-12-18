@@ -116,6 +116,9 @@ fn finish(pe: PE, data: &[u8], mut s: Section, hd: Section, mut hints: Vec<Strin
     let mut out = vec![s, hd];
     if !hints.is_empty() { let mut h = Section::new("Hints"); h.kv("Detected", hints.join(", ")); out.push(h); }
     if let Some(c) = certs { out.push(c); }
+    if let Some(clr) = pe.header.optional_header.and_then(|oh| oh.data_directories.get_clr_runtime_header().map(|c| c.virtual_address)) {
+        if let Some(v) = super::dotnet::parse(&pe, data, clr) { out.extend(v); }
+    }
     let vi = version_info(data);
     if !vi.is_empty() { let mut v = Section::new("Version info"); for (k, x) in vi { v.kv(&k, x); } out.push(v); }
     let mut imp: Vec<(String, usize)> = Vec::new();

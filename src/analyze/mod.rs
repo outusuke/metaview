@@ -61,6 +61,7 @@ mod audiomisc;
 mod binmisc;
 mod oldarch;
 mod docmisc;
+mod dotnet;
 mod avi;
 mod dicom;
 mod djvu;
