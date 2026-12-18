@@ -103,6 +103,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **3MF** | units, object, vertex and triangle counts, build items, declared metadata (title, designer, application), extensions, slicer project hint |
 | **TNEF (winmail.dat)** | message class, subject, sent date, attachment names and sizes (body text is never shown) |
 | **RSS / Atom / OPML** | feed title, site host, item counts and date range, podcast enclosures; for OPML the subscription, folder and host counts (item text and URLs are never shown) |
+| **EMF / WMF / OpenEXR** | metafile frame and device size, version, creating app and title; EXR windows, channels with sample type, compression, layout and header attribute names |
 | **Comic archives** (.cbz) | page count and format, first page size, ComicInfo.xml series, issue, creators, publisher and date |
 | **Kindle / Mobipocket** (.mobi, .azw, .azw3) | title, author, publisher, ISBN, ASIN, language, format version, DRM flag |
 | **Playlists** (.m3u, .m3u8, .pls, .xspf, HLS) | entry count, titles, total duration; HLS variants, renditions, segments and encryption method (paths and key URIs are not shown) |
