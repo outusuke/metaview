@@ -183,7 +183,7 @@ mod tests {
         parse(d).unwrap()[0].rows.iter().find(|(k, _)| k == key || k.starts_with(&format!("{key} ("))).map(|(_, v)| v.clone()).unwrap_or_else(|| panic!("{key}"))
     }
     fn kv(d: &[u8], key: &str) -> String {
-        match row(d, key) { Value::Text(t) => t, Value::List(l) => l.join(" | "), o => panic!("{o:?}") }
+        match row(d, key) { Value::Text(t) => t, Value::List(l) => l.join(" | ") }
     }
     const LZO: &[u8] = include_bytes!("testdata/arc_blocks.lzo");
     const ARJ: &[u8] = include_bytes!("testdata/arc_three.arj");
