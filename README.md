@@ -129,6 +129,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **PNG / JPEG / GIF / WebP / TIFF / HEIC / JPEG XL / BMP / ICO / PSD** | dimensions, EXIF (camera, dates, serial), GPS position, XMP fields |
 | **DDS, ICNS, Netpbm, PCX** | DDS size, mip levels, compression and cube/volume flags; ICNS icon sizes and encodings; PBM/PGM/PPM/PAM size, depth and comment; PCX size, bit depth and dpi |
 | **SWF, MOD/XM/IT/S3M, CHM, QOI, TGA 2.0, KTX/KTX2** | SWF version, stage size, frame rate and content counts; tracker title, channels, patterns and samples; CHM title, language, topics, contents/index/search; QOI, TGA and KTX/KTX2 size, format, mip levels and layers |
+| **LZOP, lzip, ARJ, LHA/LZH** | lzop method, level, original name, block count and uncompressed size; lzip dictionary size, members and sizes; ARJ host OS, entries, methods, encryption and names; LHA header level, methods, entries, sizes and names |
 | **TIFF structure, GeoTIFF, OME-TIFF, BigTIFF** | page count, compression, layout, resolution; GeoTIFF CRS (EPSG codes), pixel size and extent, no-data value; OME dimensions and pixel type; BigTIFF files, previously unrecognised |
 | **tar / .gz / .xz / .zst** | entry list, owners, dates, path-traversal / setuid / escaping-symlink findings, gzip CRC |
 | **7z / RAR5** | file list, sizes, dates, methods, encryption, header CRC checks (file contents are not verified) |
