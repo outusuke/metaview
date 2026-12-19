@@ -6,12 +6,14 @@ use std::io::{Cursor, Read};
 const MAX: u64 = 64 << 20;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub enum Fmt { Krita, Ora, Pages, Numbers, Keynote }
+pub enum Fmt { Krita, Ora, Sketch, Figma, Pages, Numbers, Keynote }
 
 pub fn zip_kind<'a>(names: impl Iterator<Item = &'a str>) -> Option<Fmt> {
     let n: Vec<&str> = names.collect();
     let has = |x: &str| n.iter().any(|f| f.eq_ignore_ascii_case(x));
     if has("maindoc.xml") && has("documentinfo.xml") { return Some(Fmt::Krita) }
+    if has("document.json") && has("meta.json") && n.iter().any(|f| f.starts_with("pages/")) { return Some(Fmt::Sketch) }
+    if has("canvas.fig") && has("meta.json") { return Some(Fmt::Figma) }
     if has("stack.xml") && (has("mergedimage.png") || n.iter().any(|f| f.starts_with("data/"))) { return Some(Fmt::Ora) }
     if n.iter().any(|f| f.starts_with("Index/") && f.ends_with(".iwa")) {
         return Some(if n.iter().any(|f| f.starts_with("Index/Slide") && f.ends_with(".iwa")) { Fmt::Keynote } else if has("Index/CalculationEngine.iwa") { Fmt::Numbers } else { Fmt::Pages });
@@ -27,7 +29,7 @@ pub fn sniff_fb2(d: &[u8]) -> bool {
 pub fn label(d: &[u8]) -> &'static str {
     if sniff_fb2(d) { return "FictionBook e-book (FB2)" }
     match zip::ZipArchive::new(Cursor::new(d)).ok().and_then(|z| zip_kind(z.file_names().map(|s| s.to_string()).collect::<Vec<_>>().iter().map(|s| s.as_str()))) {
-        Some(Fmt::Krita) => "Krita document", Some(Fmt::Ora) => "OpenRaster image", Some(Fmt::Pages) => "Apple Pages document", Some(Fmt::Numbers) => "Apple Numbers spreadsheet", Some(Fmt::Keynote) => "Apple Keynote presentation", _ => "Creative document",
+        Some(Fmt::Krita) => "Krita document", Some(Fmt::Ora) => "OpenRaster image", Some(Fmt::Sketch) => "Sketch document", Some(Fmt::Figma) => "Figma design file", Some(Fmt::Pages) => "Apple Pages document", Some(Fmt::Numbers) => "Apple Numbers spreadsheet", Some(Fmt::Keynote) => "Apple Keynote presentation", _ => "Creative document",
     }
 }
 
@@ -54,6 +56,8 @@ pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     match zip_kind(names.iter().map(|s| s.as_str())).ok_or("not a recognised document")? {
         Fmt::Krita => krita(&mut z),
         Fmt::Ora => ora(&mut z, &names),
+        Fmt::Sketch => sketch(&mut z, &names),
+        Fmt::Figma => figma(&mut z, &names),
         f => iwork(&mut z, &names, f),
     }
 }
@@ -91,6 +95,51 @@ fn fb2(d: &[u8]) -> Result<Vec<Section>, String> {
     s.kv("Sections", sections);
     let bins: Vec<&str> = root.children().filter(|c| c.is_element() && c.tag_name().name() == "binary").filter_map(|b| b.attribute("content-type")).collect();
     s.kv("Embedded images", bins.len());
+    Ok(vec![s])
+}
+
+fn json(z: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<serde_json::Value> { serde_json::from_slice(&read(z, name)?).ok() }
+
+fn jtext(v: &serde_json::Value, k: &str) -> Option<String> {
+    match v.get(k)? { serde_json::Value::String(s) => Some(clean(s, 60)), serde_json::Value::Number(n) => Some(n.to_string()), serde_json::Value::Bool(b) => Some(b.to_string()), _ => None }.filter(|s| !s.is_empty())
+}
+
+fn sketch(z: &mut zip::ZipArchive<Cursor<&[u8]>>, names: &[String]) -> Result<Vec<Section>, String> {
+    let meta = json(z, "meta.json").ok_or("meta.json is missing or unreadable")?;
+    let mut s = Section::new("Sketch document");
+    if let Some(v) = jtext(&meta, "appVersion") { s.kv("Saved with Sketch", v); }
+    if let Some(v) = jtext(&meta, "build") { s.kv("Build", v); }
+    if let Some(v) = jtext(&meta, "variant") { s.kv("Variant", v); }
+    if let Some(v) = jtext(&meta, "version") { s.kv("File format version", v); }
+    if let Some(v) = jtext(&meta, "compatibilityVersion") { s.kv("Compatibility version", v); }
+    if let Some(c) = meta.get("created") { if let Some(v) = jtext(c, "appVersion") { s.kv("Created with Sketch", v); } }
+    if let Some(h) = meta.get("saveHistory").and_then(|h| h.as_array()) { s.kv("Save history entries", h.len()); }
+    let pages = meta.get("pagesAndArtboards").and_then(|p| p.as_object());
+    s.kv("Pages", pages.map_or_else(|| names.iter().filter(|n| n.starts_with("pages/") && n.ends_with(".json")).count(), |p| p.len()));
+    if let Some(p) = pages { s.kv("Artboards", p.values().map(|v| v.get("artboards").and_then(|a| a.as_object()).map_or(0, |a| a.len())).sum::<usize>()); }
+    if let Some(f) = meta.get("fonts").and_then(|f| f.as_array()) { s.list("Fonts used", cap(f.iter().filter_map(|x| x.as_str()).map(|x| clean(x, 60)).collect(), 50)); }
+    s.kv("Images", names.iter().filter(|n| n.starts_with("images/") && !n.ends_with('/')).count()).kv("Preview image", yn(names.iter().any(|n| n.starts_with("previews/"))));
+    if let Some(doc) = json(z, "document.json") {
+        let n = |k: &str| doc.get(k).and_then(|x| x.as_array()).map_or(0, |a| a.len());
+        s.kv("Shared layer styles", doc.get("layerStyles").and_then(|x| x.get("objects")).and_then(|x| x.as_array()).map_or(0, |a| a.len())).kv("Shared text styles", doc.get("layerTextStyles").and_then(|x| x.get("objects")).and_then(|x| x.as_array()).map_or(0, |a| a.len()));
+        s.kv("Imported library symbols", n("foreignSymbols")).kv("Colour swatches", doc.get("sharedSwatches").and_then(|x| x.get("objects")).and_then(|x| x.as_array()).map_or(0, |a| a.len()));
+    }
+    Ok(vec![s])
+}
+
+fn figma(z: &mut zip::ZipArchive<Cursor<&[u8]>>, names: &[String]) -> Result<Vec<Section>, String> {
+    let mut s = Section::new("Figma design file");
+    if let Some(meta) = json(z, "meta.json") {
+        if let Some(v) = jtext(&meta, "file_name") { s.kv("File name", v); }
+        if let Some(v) = jtext(&meta, "exported_at") { s.kv("Exported", v); }
+        if let Some(v) = jtext(&meta, "version") { s.kv("Format version", v); }
+        if let Some(t) = meta.get("thumbnail_size") { if let (Some(w), Some(h)) = (jtext(t, "width"), jtext(t, "height")) { s.kv("Thumbnail size", format!("{w} x {h}")); } }
+    }
+    if let Some(c) = read(z, "canvas.fig") {
+        if c.starts_with(b"fig-kiwi") || c.starts_with(b"fig-jam.") { s.kv("Canvas encoding", clean(&String::from_utf8_lossy(&c[..8]), 8)); if let Some(v) = le32(&c, 8) { s.kv("Canvas version", v); } }
+        s.kv("Canvas size", human_size(c.len() as u64));
+    }
+    s.kv("Images", names.iter().filter(|n| n.starts_with("images/") && !n.ends_with('/')).count()).kv("Thumbnail", yn(names.iter().any(|n| n.starts_with("thumbnail"))));
     Ok(vec![s])
 }
 
@@ -214,8 +263,21 @@ mod tests {
     }
 
     #[test]
+    fn sketch_and_figma() {
+        let k = include_bytes!("testdata/design_sample.sketch");
+        assert_eq!((kind(k), label(k)), (Some(Fmt::Sketch), "Sketch document"));
+        let s = parse(k).unwrap();
+        assert!(val(&s, "Saved with Sketch").contains("99.1") && val(&s, "Pages").contains('2') && val(&s, "Artboards").contains('2') && val(&s, "Colour swatches").contains('3') && val(&s, "Images").contains('1'));
+        assert!(!format!("{s:?}").contains("Secret"));
+        let f = include_bytes!("testdata/design_sample.fig");
+        assert_eq!((kind(f), label(f)), (Some(Fmt::Figma), "Figma design file"));
+        let s = parse(f).unwrap();
+        assert!(val(&s, "File name").contains("Marketing board") && val(&s, "Canvas encoding").contains("fig-kiwi") && val(&s, "Canvas version").contains("101") && val(&s, "Images").contains('1'));
+    }
+
+    #[test]
     fn damaged_input_never_panics() {
-        for f in [&include_bytes!("testdata/book_sample.fb2")[..], &include_bytes!("testdata/paint_sample.kra")[..], &include_bytes!("testdata/paint_sample.ora")[..], &include_bytes!("testdata/iwork_pages.pages")[..]] {
+        for f in [&include_bytes!("testdata/book_sample.fb2")[..], &include_bytes!("testdata/paint_sample.kra")[..], &include_bytes!("testdata/paint_sample.ora")[..], &include_bytes!("testdata/iwork_pages.pages")[..], &include_bytes!("testdata/design_sample.sketch")[..], &include_bytes!("testdata/design_sample.fig")[..]] {
             for n in [0, 10, 100, f.len() / 2, f.len() - 4] { let _ = parse(&f[..n]); let _ = label(&f[..n]); }
         }
         assert!(parse(b"plain").is_err());

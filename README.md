@@ -112,6 +112,7 @@ GTK4/libadwaita file metadata inspector. Open a file or drop it on the window.
 | **RSS / Atom / OPML** | feed title, site host, item counts and date range, podcast enclosures; for OPML the subscription, folder and host counts (item text and URLs are never shown) |
 | **EMF / WMF / OpenEXR** | metafile frame and device size, version, creating app and title; EXR windows, channels with sample type, compression, layout and header attribute names |
 | **FictionBook, Krita, OpenRaster, Apple iWork** | FB2 title, authors, genres, series, publisher and section count; Krita and OpenRaster size, layers, hidden layers and author; Pages, Numbers and Keynote format version, build history, template and media count (annotations, layer names and content are never shown) |
+| **Sketch, Figma** | Sketch app version, file format, page, artboard, image and shared-style counts, fonts used; Figma file name, export time, canvas encoding and version, image count; page, artboard and layer names are never shown |
 | **Visio (.vsdx), XPS and other Open Packaging files** | Visio page and stencil counts, XPS document, page and font counts, and for any package with core properties the title, author, application and dates |
 | **Comic archives** (.cbz) | page count and format, first page size, ComicInfo.xml series, issue, creators, publisher and date |
 | **Kindle / Mobipocket** (.mobi, .azw, .azw3) | title, author, publisher, ISBN, ASIN, language, format version, DRM flag |

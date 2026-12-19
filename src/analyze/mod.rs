@@ -712,7 +712,7 @@ mod tests {
         assert!(detect(include_bytes!("testdata/win_crash.dmp")) == Kind::Minidump);
         assert!(detect(include_bytes!("testdata/disk_dynamic.vhdx")) == Kind::DiskImage);
         assert!(detect(include_bytes!("testdata/disk_dynamic.vdi")) == Kind::DiskImage);
-        assert!(["book_sample.fb2", "paint_sample.kra", "paint_sample.ora", "iwork_pages.pages"].iter().all(|f| detect(&std::fs::read(format!("src/analyze/testdata/{f}")).unwrap()) == Kind::Creative));
+        assert!(["book_sample.fb2", "paint_sample.kra", "paint_sample.ora", "iwork_pages.pages", "design_sample.sketch", "design_sample.fig"].iter().all(|f| detect(&std::fs::read(format!("src/analyze/testdata/{f}")).unwrap()) == Kind::Creative));
         assert!(detect(include_bytes!("testdata/opc_sample.vsdx")) == Kind::Opc && detect(include_bytes!("testdata/opc_sample.xps")) == Kind::Opc);
         assert!(detect(include_bytes!("testdata/img_vector.emf")) == Kind::ImgVec && detect(include_bytes!("testdata/img_vector.wmf")) == Kind::ImgVec && detect(include_bytes!("testdata/img_half_rle.exr")) == Kind::ImgVec);
         assert!(detect(include_bytes!("testdata/mesh_meta.3mf")) == Kind::Threemf && detect(include_bytes!("testdata/em_winmail.dat")) == Kind::Tnef);
