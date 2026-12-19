@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key><string>com.apple.wifi.managed</string>
+			<key>PayloadIdentifier</key><string>com.example.profile.wifi</string>
+			<key>PayloadUUID</key><string>11111111-2222-3333-4444-555555555555</string>
+			<key>PayloadVersion</key><integer>1</integer>
+			<key>SSID_STR</key><string>ExampleNet</string>
+			<key>EncryptionType</key><string>WPA2</string>
+			<key>Password</key><string>hunter2-wifi-secret</string>
+		</dict>
+		<dict>
+			<key>PayloadType</key><string>com.apple.security.root</string>
+			<key>PayloadIdentifier</key><string>com.example.profile.ca</string>
+			<key>PayloadUUID</key><string>66666666-7777-8888-9999-000000000000</string>
+			<key>PayloadVersion</key><integer>1</integer>
+			<key>PayloadContent</key><data>AAECAwQ=</data>
+		</dict>
+		<dict>
+			<key>PayloadType</key><string>com.apple.applicationaccess</string>
+			<key>PayloadIdentifier</key><string>com.example.profile.restrictions</string>
+			<key>PayloadUUID</key><string>AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE</string>
+			<key>PayloadVersion</key><integer>1</integer>
+			<key>allowCamera</key><false/>
+		</dict>
+	</array>
+	<key>PayloadType</key><string>Configuration</string>
+	<key>PayloadDisplayName</key><string>Example Device Setup</string>
+	<key>PayloadOrganization</key><string>Example Org</string>
+	<key>PayloadIdentifier</key><string>com.example.profile</string>
+	<key>PayloadUUID</key><string>FFFFFFFF-0000-1111-2222-333333333333</string>
+	<key>PayloadVersion</key><integer>1</integer>
+	<key>PayloadScope</key><string>System</string>
+	<key>PayloadRemovalDisallowed</key><true/>
+</dict>
+</plist>

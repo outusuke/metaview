@@ -1,0 +1,33 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    doc = "Sample scene"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+)
+
+def Xform "World"
+{
+    def Mesh "Cube"
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+    }
+
+    def Sphere "Ball"
+    {
+    }
+
+    def "Looks"
+    {
+        def Material "Mat"
+        {
+        }
+    }
+
+    def Camera "Cam"
+    {
+    }
+}
+

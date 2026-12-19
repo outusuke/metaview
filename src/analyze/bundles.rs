@@ -112,6 +112,10 @@ pub fn profile_sniff(d: &[u8]) -> bool {
         && d.windows(6).take(1 << 22).any(|w| w == b"<plist")
 }
 
+pub fn profile_label(d: &[u8]) -> &'static str {
+    if d.windows(14).any(|w| w == b"PayloadContent") { "Apple configuration profile (signed)" } else { "Apple provisioning profile" }
+}
+
 pub fn profile(d: &[u8]) -> Result<Vec<Section>, String> {
     let s = provisioning(d);
     if s.is_empty() { Err("no readable property list inside the profile".into()) } else { Ok(s) }
@@ -122,6 +126,7 @@ fn provisioning(blob: &[u8]) -> Vec<Section> {
     let end = blob.windows(8).rposition(|w| w == b"</plist>");
     let (Some(a), Some(b)) = (start, end) else { return vec![] };
     let Ok(p) = blob.get(a..b + 8).ok_or(()).and_then(|x| plist::parse(x).map_err(|_| ())) else { return vec![] };
+    if super::mdmprofile::is_profile(&p) { return super::mdmprofile::summarize(&p); }
     let ent = p.get("Entitlements");
     let task_allow = ent.and_then(|e| e.get("get-task-allow")) == Some(&Pv::Bool(true));
     let kind = if p.get("ProvisionsAllDevices") == Some(&Pv::Bool(true)) { "Enterprise (in-house)" }

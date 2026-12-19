@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 
 const PRIVATE_BEGIN: &str = "-----BEGIN OPENSSH PRIVATE KEY-----";
 const PRIVATE_END: &str = "-----END OPENSSH PRIVATE KEY-----";
+const PPK_PREFIX: &str = "PuTTY-User-Key-File-";
 const MAGIC: &[u8] = b"openssh-key-v1\0";
 const CERT_SUFFIX: &str = "-cert-v01@openssh.com";
 const MAX_LINES: usize = 200;
@@ -17,11 +18,12 @@ pub fn sniff(d: &[u8]) -> bool {
     let head = &d[..d.len().min(256)];
     let t = String::from_utf8_lossy(head);
     let t = t.trim_start();
-    t.starts_with(PRIVATE_BEGIN) || (d.len() < (1 << 20) && t.split_once(' ').is_some_and(|(k, rest)| is_key_type(k) && rest.starts_with("AAAA")))
+    t.starts_with(PRIVATE_BEGIN) || t.starts_with(PPK_PREFIX) || (d.len() < (1 << 20) && t.split_once(' ').is_some_and(|(k, rest)| is_key_type(k) && rest.starts_with("AAAA")))
 }
 
 pub fn label(d: &[u8]) -> &'static str {
-    if String::from_utf8_lossy(&d[..d.len().min(64)]).trim_start().starts_with(PRIVATE_BEGIN) { "OpenSSH private key" }
+    if String::from_utf8_lossy(&d[..d.len().min(64)]).trim_start().starts_with(PPK_PREFIX) { "PuTTY private key (PPK)" }
+    else if String::from_utf8_lossy(&d[..d.len().min(64)]).trim_start().starts_with(PRIVATE_BEGIN) { "OpenSSH private key" }
     else if String::from_utf8_lossy(&d[..d.len().min(128)]).contains(CERT_SUFFIX) { "SSH certificate" } else { "SSH public key" }
 }
 
@@ -199,9 +201,33 @@ fn private_key(text: &str) -> Result<Vec<Section>, String> {
     Ok(out)
 }
 
+fn ppk(text: &str) -> Result<Vec<Section>, String> {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let field = |k: &str| lines.iter().find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix(": ")));
+    let first = lines.first().copied().unwrap_or("");
+    let version = first.strip_prefix(PPK_PREFIX).and_then(|r| r.split(':').next()).unwrap_or("?");
+    let n: usize = field("Public-Lines").and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0 && n < 200).ok_or("missing Public-Lines")?;
+    let at = lines.iter().position(|l| l.starts_with("Public-Lines:")).ok_or("missing Public-Lines")?;
+    let blob = engine().decode(lines.get(at + 1..at + 1 + n).ok_or("truncated public key")?.concat().as_bytes()).map_err(|_| "public key is not valid base64")?;
+    let key = describe(&blob).ok_or("unreadable public key blob")?;
+    let mut s = key_section("PuTTY private key", &key, field("Comment").map(|c| clip(c, 300)), None);
+    let enc = field("Encryption").unwrap_or("none");
+    s.kv("Format version", version).kv("Passphrase protected", yn(enc != "none")).kv("Encryption", enc);
+    match field("Key-Derivation") {
+        Some(k) => {
+            s.kv("Key derivation", k);
+            for (label, key) in [("Argon2 memory (KiB)", "Argon2-Memory"), ("Argon2 passes", "Argon2-Passes"), ("Argon2 parallelism", "Argon2-Parallelism")] { if let Some(v) = field(key) { s.kv(label, clip(v, 12)); } }
+        }
+        None if enc != "none" => { s.kv("Key derivation", "SHA-1 (legacy, format 2)"); }
+        None => {}
+    }
+    s.kv("Integrity MAC", yn(field("Private-MAC").is_some() || field("Private-Hash").is_some()));
+    Ok(vec![s])
+}
+
 pub fn parse(d: &[u8]) -> Result<Vec<Section>, String> {
     let text = String::from_utf8_lossy(&d[..d.len().min(1 << 20)]);
-    let secs = if text.trim_start().starts_with(PRIVATE_BEGIN) { private_key(&text)? } else { public_keys(&text) };
+    let secs = if text.trim_start().starts_with(PPK_PREFIX) { ppk(&text)? } else if text.trim_start().starts_with(PRIVATE_BEGIN) { private_key(&text)? } else { public_keys(&text) };
     if secs.is_empty() { Err("no readable SSH keys".into()) } else { Ok(secs) }
 }
 
@@ -269,6 +295,31 @@ mod tests {
         assert_eq!(text(&s, "Keys in file", "Count"), "2");
         assert_eq!(text(&s, "SSH key 1", "Options"), "from=\"10.0.0.0/8\",no-pty");
         assert_eq!(text(&s, "SSH key 2", "Type"), "ECDSA");
+    }
+
+    #[test]
+    fn putty_keys_match_puttygen() {
+        let rows = |d: &[u8]| parse(d).unwrap().remove(0).rows;
+        let get = |r: &[(String, Value)], k: &str| match r.iter().find(|(n, _)| n == k).map(|(_, v)| v) { Some(Value::Text(t)) => t.clone(), _ => panic!("{k}") };
+        for (d, ty, fp, enc) in [(&include_bytes!("testdata/ssh_ed.ppk")[..], "Ed25519", "SHA256:Zjw9nAhGaVOjsoPwNKb/6liiT+Ijnlp9e5wCIX+5pOI", "none"), (include_bytes!("testdata/ssh_rsa.ppk"), "RSA", "SHA256:SQdgkZPpRv/Ix5Wj8Haw0S3fOvRcDeWWDxQHio6e/w8", "none"),
+            (include_bytes!("testdata/ssh_enc.ppk"), "Ed25519", "SHA256:6rvQNl7y5R52OTiZ5PaOeKG6R8LjsMZ8PZ3f4/VpeKE", "aes256-cbc"), (include_bytes!("testdata/ssh_ec2.ppk"), "ECDSA", "SHA256:S0gfZua5ETHC+thPXNBKBDoHs9oxsPzbkcHv2rxzYqQ", "none")] {
+            assert_eq!(label(d), "PuTTY private key (PPK)");
+            let r = rows(d);
+            assert_eq!((get(&r, "Type").as_str(), get(&r, "Fingerprint").as_str(), get(&r, "Encryption").as_str()), (ty, fp, enc));
+        }
+        let enc = rows(include_bytes!("testdata/ssh_enc.ppk"));
+        assert_eq!((get(&enc, "Key derivation").as_str(), get(&enc, "Argon2 memory (KiB)").as_str(), get(&enc, "Passphrase protected").as_str()), ("Argon2id", "8192", "yes"));
+        assert_eq!(get(&rows(include_bytes!("testdata/ssh_ec2.ppk")), "Format version"), "2");
+    }
+
+    #[test]
+    fn putty_private_half_is_never_shown() {
+        let d = include_bytes!("testdata/ssh_ed.ppk");
+        let text = String::from_utf8_lossy(d).to_string();
+        let private = text.lines().skip_while(|l| !l.starts_with("Private-Lines")).nth(1).unwrap().to_string();
+        let dump = format!("{:?}", parse(d).unwrap());
+        assert!(!dump.contains(&private));
+        for n in (0..d.len()).step_by(17) { let _ = parse(&d[..n]); }
     }
 
     #[test]
