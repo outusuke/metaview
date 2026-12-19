@@ -64,6 +64,7 @@ mod docmisc;
 mod dotnet;
 mod devfiles;
 mod gobuild;
+mod rustaudit;
 mod avi;
 mod dicom;
 mod djvu;
@@ -390,6 +391,7 @@ fn run(path: &Path, summary: bool) -> Result<Report, String> {
                     if let Some(s) = data.get(off..).and_then(|d| packages::squashfs(d, "Embedded SquashFS (AppImage payload)")) { v.push(s); }
                 }
                 v.extend(gobuild::sections(&data));
+                v.extend(rustaudit::sections(&data));
                 v
             }
             Kind::Pe => { let mut v = pe::parse(&data)?; v.extend(gobuild::sections(&data)); v }
