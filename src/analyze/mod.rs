@@ -63,6 +63,7 @@ mod oldarch;
 mod docmisc;
 mod dotnet;
 mod devfiles;
+mod gobuild;
 mod avi;
 mod dicom;
 mod djvu;
@@ -388,10 +389,11 @@ fn run(path: &Path, summary: bool) -> Result<Report, String> {
                 if let Some(off) = elf::appimage_squashfs_offset(&data) {
                     if let Some(s) = data.get(off..).and_then(|d| packages::squashfs(d, "Embedded SquashFS (AppImage payload)")) { v.push(s); }
                 }
+                v.extend(gobuild::sections(&data));
                 v
             }
-            Kind::Pe => pe::parse(&data)?,
-            Kind::MachO => macho::parse(&data)?,
+            Kind::Pe => { let mut v = pe::parse(&data)?; v.extend(gobuild::sections(&data)); v }
+            Kind::MachO => { let mut v = macho::parse(&data)?; v.extend(gobuild::sections(&data)); v }
             Kind::Apk => apk::parse(&data, false)?,
             Kind::Aab => apk::parse(&data, true)?,
             Kind::Ipa => bundles::ipa(&data)?,
